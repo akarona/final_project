@@ -15,3 +15,12 @@ button:disabled { opacity: .6; }
 table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; }
 th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
 th { background: #f9fafb; }
+/* 대시보드: 왼쪽 메뉴 + 오른쪽 본문. flex: 1 은 남는 너비를 본문이 모두 차지 */
+.layout { display: flex; min-height: 100vh; }
+.layout .wrap { flex: 1; }
+.side { width: 220px; padding: 24px 16px; background: #fff; border-right: 1px solid #e5e7eb; font-size: 14px; }
+.side ul { list-style: none; margin: 0; padding: 0; }
+.side li { padding: 6px 0; }
+/* 대분류는 굵게, 하위 메뉴는 보통 굵기로 안쪽에 */
+.side > ul > li > span { font-weight: 700; }
+.side ul ul { margin-top: 6px; padding-left: 12px; }

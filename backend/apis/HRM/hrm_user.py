@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from models.HRM.hrm_user_models import User
 from schemas.HRM.hrm_user_schemas import (
-    AssignRole, LoginRequest, RoleCreate, RolePermsIn, UserCreate, UserMe, UserOut, UserUpdate,
+    AssignRole, LoginRequest, MenuNode, RoleCreate, RolePermsIn, UserCreate, UserMe, UserOut, UserUpdate,
 )
 from services.HRM.auth_token import make_token, read_token
 from services.HRM.hrm_user_service import (
@@ -142,10 +142,9 @@ perm_router = APIRouter(prefix="/hrm/perm", tags=["권한"], dependencies=[Depen
 
 
 # 내가 쓸 수 있는 메뉴와 기능 → 프론트 왼쪽 메뉴 구성에 사용
-@perm_router.get("/menus", response_model=dict[int, list[str]])
+@perm_router.get("/menus", response_model=list[MenuNode])
 async def my_menus(user: User = Depends(get_current_user), perm: PermService = Depends(get_perm_service)):
-    # 기능 집합(set)을 정렬된 목록(list)으로 바꿔서 응답
-    return {code: sorted(funcs) for code, funcs in (await perm.my_funcs(user)).items()}
+    return await perm.menu_tree(user)
 
 
 @perm_router.post("/roles", status_code=201)

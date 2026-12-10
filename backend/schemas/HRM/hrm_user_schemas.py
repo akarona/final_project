@@ -84,6 +84,14 @@ class UserMe(BaseModel):
 Func = Literal["ACCESS", "VIEW", "CREATE", "UPDATE"]
 
 
+# 왼쪽 메뉴 한 칸. children 안에 하위 메뉴가 같은 모양으로 들어간다
+class MenuNode(BaseModel):
+    h_menu_cd: int
+    h_menu_nm: str
+    funcs: list[str]               # 내가 쓸 수 있는 기능 (대분류는 빈 목록)
+    children: list["MenuNode"]
+
+
 class RoleCreate(BaseModel):
     h_role_dept_cd: Dept
     h_role_nm: str = Field(min_length=1, max_length=50)

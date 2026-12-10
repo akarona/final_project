@@ -34,6 +34,14 @@ export type Me = {
   is_admin: boolean;
 };
 
+// 왼쪽 메뉴 한 칸. children 에 하위 메뉴가 같은 모양으로 들어 있다
+export type MenuNode = {
+  h_menu_cd: number;
+  h_menu_nm: string;
+  funcs: string[];
+  children: MenuNode[];
+};
+
 export type User = {
   h_user_idx: number;
   h_user_id: string;
