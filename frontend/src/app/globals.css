@@ -1,0 +1,17 @@
+/* 모든 요소: 지정한 너비 안에 padding 과 테두리까지 포함 */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, "Malgun Gothic", sans-serif; background: #f5f6f8; color: #1f2937; }
+/* .card = 로그인 상자. margin 의 auto 로 가로 가운데 정렬 */
+.card { max-width: 360px; margin: 12vh auto; padding: 32px; background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+.card h1 { margin: 0 0 20px; font-size: 22px; }
+label { display: block; margin-bottom: 12px; font-size: 14px; }
+input[type=text], input[type=password] { width: 100%; margin-top: 4px; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
+button { padding: 10px 16px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-size: 14px; cursor: pointer; }
+button:disabled { opacity: .6; }
+.error { color: #dc2626; font-size: 13px; margin: 8px 0; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 24px; }
+/* flex + space-between: 제목은 왼쪽, 로그아웃은 오른쪽 끝에 배치 */
+.bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; }
+th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
+th { background: #f9fafb; }
