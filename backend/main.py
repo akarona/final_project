@@ -1,0 +1,37 @@
+# FastAPI 앱의 시작점 (backend/ 바로 아래에 둔다)
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from apis.HRM.hrm_user import perm_router, router as auth_router, user_router
+from config.database import engine
+
+
+# 앱이 켜지고 꺼질 때 실행할 코드 ──────────────────────────────
+@asynccontextmanager
+# lifespan: yield 위는 서버가 켜질 때, yield 아래는 꺼질 때 실행된다
+async def lifespan(app: FastAPI):
+    yield
+    # DB 연결을 정리하고 종료
+    await engine.dispose()
+
+
+# FastAPI 생성 ────────────────────────────────────────────────
+app = FastAPI(title="GenERP API", lifespan=lifespan)
+
+# CORS 설정 ──────────────────────────────────────────────────
+# 프론트(localhost:3000)가 백엔드(localhost:8000)를 부를 수 있게 허용한다.
+# CORS: 브라우저는 기본적으로 다른 주소(포트 포함)로의 요청을 막는다
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_credentials=True,   # 세션 쿠키(dash-session)를 주고받으려면 필요
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# 라우터 등록  ──────────────────────────────
+app.include_router(auth_router)   # /auth/*      로그인
+app.include_router(user_router)   # /hrm/user  직원 저장/조회/수정/삭제
+app.include_router(perm_router)   # /hrm/perm  메뉴 권한 (묶음/배정/내 메뉴)

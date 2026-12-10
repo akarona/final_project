@@ -1,0 +1,29 @@
+
+# 웹 서버
+fastapi
+uvicorn[standard]
+
+
+# DB 연결 (ORM, MySQL 드라이버)
+sqlalchemy[asyncio]
+aiomysql      
+pymysql
+cryptography
+
+
+# .env 설정 읽기
+pydantic-settings 
+python-dotenv
+
+
+# 데이터 분석
+pandas
+
+
+# AI(LLM) 연동
+anthropic
+langchain_core
+langchain_anthropic
+
+# 로그인 (비밀번호 해시)
+bcrypt

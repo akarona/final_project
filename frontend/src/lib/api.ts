@@ -1,0 +1,48 @@
+// 백엔드 호출 도우미. /api/* 는 next.config.ts 의 rewrites 로 FastAPI 에 전달된다.
+
+export class ApiError extends Error {
+  // public status: this.status 에 저장하는 코드를 줄여 쓴 것
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+// <T>: 응답 데이터의 타입을 호출하는 쪽에서 정한다. 예: api<Me>("/auth/me")
+export async function api<T = void>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    // 요청에 쿠키를 함께 보낸다
+    credentials: "include",
+    // ...init: 호출할 때 넘긴 옵션(method, body 등)을 펼쳐서 합친다
+    ...init,
+    headers: { "Content-Type": "application/json", ...init.headers },
+  });
+  // res.ok 는 상태 코드가 200번대일 때 true
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new ApiError(res.status, body?.detail ?? "요청에 실패했어요.");
+  }
+  // 204 는 응답 내용이 없으므로 JSON 변환을 하지 않는다
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+// 백엔드가 돌려주는 데이터의 모양 (백엔드 스키마와 맞춰야 한다)
+export type Me = {
+  h_user_idx: number;
+  h_user_id: string;
+  h_user_nm: string;
+  h_user_divi: string | null;
+  is_admin: boolean;
+};
+
+export type User = {
+  h_user_idx: number;
+  h_user_id: string;
+  h_user_nm: string;
+  h_user_divi: string | null;
+  h_user_stat: string | null;
+  h_dept_cd: number | null;
+  h_user_lead_yn: string;
+  h_role_idx: number | null;
+  h_regi_dt: string | null;
+  h_regi_id: string | null;
+};
