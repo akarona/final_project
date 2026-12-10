@@ -4,7 +4,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from apis.HRM.hrm_user import perm_router, router as auth_router, user_router
+from apis.HRM.auth import router as auth_router
+from apis.HRM.hrm_perm import perm_router
+from apis.HRM.hrm_user import user_router
 from config.database import engine
 
 

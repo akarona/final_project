@@ -1,8 +1,8 @@
 # 직원(hrm_user) API 요청/응답 형식. 필드 이름은 models/HRM/hrm_user_models.py 의 User 와 같다.
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 # 부서 코드: 10 영업 / 20 구매 / 30 재무 / 40 관리 / 90 전산
 # Literal: 적힌 값 중 하나만 허용
@@ -17,35 +17,32 @@ def _check_password(value: str) -> str:
     return value
 
 
+# 평문 비밀번호 타입: 4자 이상 + 위의 길이 검사
+# Annotated: 타입(str)에 검사 규칙을 붙여 한 번 정의하고 여러 곳에서 쓴다
+Password = Annotated[str, Field(min_length=4), AfterValidator(_check_password)]
+
+
 # 직원 저장
 # BaseModel: 들어온 데이터의 타입·길이를 자동으로 검사한다 (틀리면 422 오류)
 class UserCreate(BaseModel):
     h_user_id: str = Field(min_length=1, max_length=100)    # 로그인 아이디
     h_user_nm: str = Field(min_length=1, max_length=30)     # 이름
-    password: str = Field(min_length=4)                     # 평문 비밀번호 (저장할 때 해시로 바꿈)
+    password: Password                                      # 평문 비밀번호 (저장할 때 해시로 바꿈)
     h_dept_cd: Dept                                         # 부서 코드 (필수)
     h_user_lead_yn: Lead = "N"                              # 팀장급 여부
     h_user_divi: str | None = Field(default=None, max_length=100)  # 표시용 구분/직책
     h_user_stat: str | None = Field(default="재직", max_length=50)  # 상태
-
-    # password 값이 들어올 때 _check_password 도 실행해서 검사
-    _pw = field_validator("password")(_check_password)
 
 
 # 직원 수정: 보낸 항목만 바꾼다
 class UserUpdate(BaseModel):
     h_user_id: str | None = Field(default=None, min_length=1, max_length=100)
     h_user_nm: str | None = Field(default=None, min_length=1, max_length=30)
-    password: str | None = Field(default=None, min_length=4)
+    password: Password | None = None
     h_dept_cd: Dept | None = None
     h_user_lead_yn: Lead | None = None
     h_user_divi: str | None = Field(default=None, max_length=100)
     h_user_stat: str | None = Field(default=None, max_length=50)
-
-    @field_validator("password")
-    @classmethod
-    def _pw(cls, value: str | None) -> str | None:
-        return value if value is None else _check_password(value)
 
 
 # 직원 응답 (비밀번호 h_pswd 는 절대 내보내지 않는다)

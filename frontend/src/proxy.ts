@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-// 백엔드가 심는 세션 쿠키 이름 (backend/apis/HRM/hrm_user.py 의 SESSION_COOKIE)
+// 백엔드가 심는 세션 쿠키 이름 (backend/apis/HRM/deps.py 의 SESSION_COOKIE)
 const SESSION_COOKIE = "dash-session";
 
 // 페이지를 열기 전에 먼저 실행되는 문지기 함수
