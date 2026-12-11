@@ -1,61 +1,81 @@
-# 메뉴 권한 로직: 내 메뉴 판정 + 권한 묶음 관리/배정
+# 권한 로직
+#  PermService: 직원이 어떤 메뉴에서 무엇을 할 수 있는지 판정, 왼쪽 메뉴 구성
+#  RoleService: 권한 묶음 만들기·이름 변경·권한 저장·삭제(업무권한관리), 직원 추가·삭제(업무권한사용자관리)
 
 from fastapi import Depends, HTTPException
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.database import get_db
 from models.HRM.hrm_user_models import Menu, Role, RolePermission, User
-from schemas.HRM.hrm_user_schemas import RoleCreate
-from services.HRM.hrm_common import commit_or_409, find_user, is_chief
+from services.HRM.hrm_comm_service import commit_or_409, is_chief
+from services.HRM.hrm_user_service import RETIRED, USER_NOT_FOUND
 
-# 기능: ACCESS(접근) VIEW(조회) CREATE(등록) UPDATE(수정). 업무 메뉴에는 DELETE 가 없다 (규칙 4)
-# API 는 기능 이름(문자열)을 쓰고, DB(h_perm_func_cd)에는 아래 숫자 코드로 저장한다
-FUNC_CD = {"ACCESS": 10, "VIEW": 20, "CREATE": 30, "UPDATE": 40}
-# FUNC_CD 를 뒤집은 것: {10: "ACCESS", 20: "VIEW", ...}
+# 작업: VIEW(조회) CREATE(등록) UPDATE(변경) DELETE(삭제) PROCESS(처리)
+# API 는 작업 이름(문자열)을 쓰고, DB(h_perm_func_cd)에는 아래 숫자 코드로 저장한다
+FUNC_CD = {"VIEW": 20, "CREATE": 30, "UPDATE": 40, "DELETE": 50, "PROCESS": 60}
+# FUNC_CD 를 뒤집은 것: {20: "VIEW", 30: "CREATE", ...}
 FUNC_NM = {cd: nm for nm, cd in FUNC_CD.items()}
 
-# 권한 관리 메뉴 3개는 묶음 없이 직책으로 판정한다 (규칙 12). DB CHECK 로도 hrm_role_perm 저장이 막혀 있다
+# 팀장은 자기 부서가 맡은 업무를 묶음이 없어도 항상 조회할 수 있다. {부서코드: {업무코드}}
+# 업무코드: 1 시스템 / 2 재무 / 3 영업 / 4 재고 / 5 회계 / 6 협력사. 전산(90)은 맡은 업무가 없다
+LEAD_VIEW_BIZ = {
+    10: {3},       # 영업팀: 영업
+    20: {4, 6},    # 구매팀: 재고, 협력사
+    30: {2, 5},    # 재무팀: 재무, 회계
+    40: {1},       # 관리팀: 시스템
+}
+
+# 사용자추가와 권한 관리 메뉴 3개는 묶음 없이 직책으로 판정한다
+# ACCESS 는 DB 에 저장하지 않는 값으로, "메뉴에 들어갈 수 있음"을 뜻한다
+USER_ADD = 4002
 PERM_SETUP, PERM_USERS, PERM_LOG = 9001, 9002, 9003
 _READ = {"ACCESS", "VIEW"}
 PERM_MENUS = {                      # 메뉴코드: (전산팀장, 부서 팀장급). 일반 직원은 전부 없음
-    PERM_SETUP: ({"ACCESS", "VIEW", "CREATE", "UPDATE", "DELETE"}, set()),   # 권한 설정
-    PERM_USERS: ({"ACCESS", "VIEW", "UPDATE", "DELETE"}, _READ),             # 사용자·권한 목록
+    USER_ADD: ({"ACCESS", "VIEW", "CREATE"}, set()),                       # 사용자추가 (직원 등록 API 도 전산팀장 전용)
+    PERM_SETUP: ({"ACCESS", "VIEW", "CREATE", "UPDATE", "DELETE"}, set()),   # 업무권한관리
+    PERM_USERS: ({"ACCESS", "VIEW", "UPDATE", "DELETE"}, _READ),             # 업무권한사용자관리
     PERM_LOG: (_READ, set()),                                                 # 권한 변경 이력
 }
 
-INVALID_REQUEST = "처리할 수 없는 요청이에요."
+
+# 묶음에 담긴 권한을 {묶음번호: {업무코드: [작업 이름]}} 으로 읽는다. 번호를 안 주면 모든 묶음
+async def read_role_perms(db: AsyncSession, h_role_idx: int | None = None) -> dict[int, dict[int, list[str]]]:
+    stmt = (select(RolePermission.h_role_idx, RolePermission.h_biz_perm_cd, RolePermission.h_perm_func_cd)
+            .order_by(RolePermission.h_biz_perm_cd, RolePermission.h_perm_func_cd))
+    if h_role_idx is not None:
+        stmt = stmt.where(RolePermission.h_role_idx == h_role_idx)
+    result: dict[int, dict[int, list[str]]] = {}
+    for role_idx, biz_cd, func_cd in await db.execute(stmt):
+        if func_cd in FUNC_NM:
+            # setdefault: 처음 나온 키면 빈 값을 만든 뒤 이어서 추가
+            result.setdefault(role_idx, {}).setdefault(biz_cd, []).append(FUNC_NM[func_cd])
+    return result
 
 
-def _fill(funcs: set[str]) -> set[str]:
-    # 등록·수정 → 조회, 조회 → 접근이 함께 켜진다 (규칙 6)
-    # & 는 교집합: 등록이나 수정이 하나라도 있으면
-    if funcs & {"CREATE", "UPDATE"}:
-        funcs.add("VIEW")
-    if funcs:
-        funcs.add("ACCESS")
-    return funcs
-
-
-# 직원이 메뉴 하나에서 쓸 수 있는 기능. granted 는 배정된 묶음이 이 메뉴에 준 기능
-def _menu_funcs(user: User, menu: Menu, granted: list[str]) -> set[str]:
+# 직원이 메뉴 하나에서 쓸 수 있는 기능. granted 는 배정된 묶음의 {업무코드: [작업 이름]}
+def _menu_funcs(user: User, menu: Menu, granted: dict[int, list[str]]) -> set[str]:
     lead = user.h_user_lead_yn == "Y"
     if menu.h_menu_cd in PERM_MENUS:
         chief_funcs, lead_funcs = PERM_MENUS[menu.h_menu_cd]
         if is_chief(user):
             return set(chief_funcs)
         return set(lead_funcs) if lead else set()
-    # 소속 부서 메뉴만 (규칙 2). 담당 부서가 없는 메뉴(대분류)에는 기능이 없다
-    if menu.h_menu_dept_cd is None or menu.h_menu_dept_cd != user.h_dept_cd:
+    # 업무 코드가 없는 메뉴(대분류)에는 기능이 없다
+    if menu.h_biz_perm_cd is None:
         return set()
-    return set(granted) | (_READ if lead else set())   # 팀장 고정 (규칙 3)
+    funcs = set(granted.get(menu.h_biz_perm_cd, []))
+    if lead and menu.h_biz_perm_cd in LEAD_VIEW_BIZ.get(user.h_dept_cd, set()):
+        funcs.add("VIEW")
+    if funcs:
+        funcs.add("ACCESS")
+    return funcs
 
 
 class PermService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    # ── 내 메뉴 ──
     # 사용 중인 메뉴를 hrm_menu 에서 읽어 {메뉴코드: Menu} 로 돌려준다 (h_sort_no 순서)
     async def menus(self) -> dict[int, Menu]:
         rows = await self.db.scalars(
@@ -78,10 +98,12 @@ class PermService:
     async def my_funcs(self, user: User, menus: dict[int, Menu] | None = None) -> dict[int, set[str]]:
         if menus is None:
             menus = await self.menus()
-        granted = await self._granted(user.h_role_idx) if user.h_role_idx else {}
+        granted = {}
+        if user.h_role_idx:
+            granted = (await read_role_perms(self.db, user.h_role_idx)).get(user.h_role_idx, {})
         result: dict[int, set[str]] = {}
         for menu_cd, menu in menus.items():
-            funcs = _menu_funcs(user, menu, granted.get(menu_cd, []))
+            funcs = _menu_funcs(user, menu, granted)
             if funcs:
                 result[menu_cd] = funcs
         return result
@@ -108,78 +130,124 @@ class PermService:
 
         return build(None)
 
-    # ── 묶음 관리 (전산팀장) ──
-    async def _role(self, h_role_idx: int) -> Role:
+
+def get_perm_service(db: AsyncSession = Depends(get_db)) -> PermService:
+    return PermService(db)
+
+
+# ════ 권한 묶음 관리 ════
+DUPLICATE_NAME = "같은 이름의 묶음이 이미 있어요."
+INVALID_REQUEST = "처리할 수 없는 요청이에요."
+
+
+# 등록·변경·삭제·처리를 켜면 조회도 함께 켜진다 (보지 못하는 자료는 고칠 수 없으므로)
+def _with_view(funcs: set[str]) -> set[str]:
+    return funcs | {"VIEW"} if funcs else funcs
+
+
+# 묶음 응답(RoleOut) 한 건
+def _role_out(role: Role, perms: dict[int, list[str]], user_count: int) -> dict:
+    return {"h_role_idx": role.h_role_idx, "h_role_nm": role.h_role_nm, "perms": perms, "user_count": user_count}
+
+
+class RoleService:
+    def __init__(self, db: AsyncSession):
+        self.db = db
+
+    async def _find(self, h_role_idx: int) -> Role:
         role = await self.db.get(Role, h_role_idx)
         if role is None:
             raise HTTPException(status_code=404, detail="권한 묶음을 찾을 수 없어요.")
         return role
 
-    # 묶음에 담긴 권한을 {메뉴코드: [기능 이름]} 으로 읽는다
-    async def _granted(self, h_role_idx: int) -> dict[int, list[str]]:
+    async def _user_count(self, h_role_idx: int) -> int:
+        return await self.db.scalar(select(func.count()).where(User.h_role_idx == h_role_idx))
+
+    # 묶음 하나를 DB 에서 다시 읽어 응답으로 만든다
+    async def _out(self, h_role_idx: int) -> dict:
+        role = await self._find(h_role_idx)
+        perms = (await read_role_perms(self.db, h_role_idx)).get(h_role_idx, {})
+        return _role_out(role, perms, await self._user_count(h_role_idx))
+
+    # ── 업무권한관리 ──
+    # 모든 묶음과 각 묶음의 권한·인원. 묶음마다 따로 묻지 않고 한 번씩만 조회한다
+    async def list_roles(self) -> list[dict]:
+        roles = (await self.db.scalars(select(Role).order_by(Role.h_role_idx))).all()
+        perms = await read_role_perms(self.db)
+        # group_by: 묶음 번호별로 직원 수를 센다
         rows = await self.db.execute(
-            select(RolePermission.h_menu_cd, RolePermission.h_perm_func_cd)
-            .where(RolePermission.h_role_idx == h_role_idx))
-        result: dict[int, list[str]] = {}
-        for menu_cd, func_cd in rows:
-            if func_cd in FUNC_NM:
-                # setdefault: 이 메뉴가 처음이면 빈 목록을 만든 뒤 기능을 추가
-                result.setdefault(menu_cd, []).append(FUNC_NM[func_cd])
-        return result
+            select(User.h_role_idx, func.count()).where(User.h_role_idx.is_not(None)).group_by(User.h_role_idx))
+        counts = dict(rows.all())
+        return [_role_out(r, perms.get(r.h_role_idx, {}), counts.get(r.h_role_idx, 0)) for r in roles]
 
-    async def _delete_perms(self, h_role_idx: int) -> None:
-        await self.db.execute(delete(RolePermission).where(RolePermission.h_role_idx == h_role_idx))
-
-    async def create_role(self, payload: RoleCreate, regi_id: str | None = None) -> Role:
-        role = Role(h_role_dept_cd=payload.h_role_dept_cd, h_role_nm=payload.h_role_nm, h_role_regi_id=regi_id)
+    async def create(self, h_role_nm: str, regi_id: str | None = None) -> dict:
+        role = Role(h_role_nm=h_role_nm, h_role_regi_id=regi_id)
         self.db.add(role)
-        await commit_or_409(self.db, "이미 있는 묶음 이름이에요.")
+        await commit_or_409(self.db, DUPLICATE_NAME)
         await self.db.refresh(role)
-        return role
+        return await self._out(role.h_role_idx)
 
-    async def role_perms(self, h_role_idx: int) -> dict[int, list[str]]:
-        await self._role(h_role_idx)    # 없는 묶음이면 404
-        return await self._granted(h_role_idx)
+    async def rename(self, h_role_idx: int, h_role_nm: str) -> dict:
+        role = await self._find(h_role_idx)
+        role.h_role_nm = h_role_nm
+        await commit_or_409(self.db, DUPLICATE_NAME)
+        return await self._out(h_role_idx)
 
-    # 묶음의 권한을 통째로 교체. 자기 부서의 업무 메뉴만 담을 수 있다 (규칙 2, 12)
-    async def set_role_perms(
-        self, h_role_idx: int, perms: dict[int, list[str]], regi_id: str | None = None,
-    ) -> dict[int, list[str]]:
-        role = await self._role(h_role_idx)
-        menus = await self.menus()
-        for menu_cd in perms:
-            menu = menus.get(menu_cd)
-            if menu is None or menu_cd in PERM_MENUS or menu.h_menu_dept_cd != role.h_role_dept_cd:
-                raise HTTPException(status_code=400, detail="이 부서의 업무 메뉴만 담을 수 있어요.")
+    # 묶음의 권한을 통째로 교체. 저장하면 그 묶음을 가진 직원 모두에게 바로 적용된다
+    async def set_perms(self, h_role_idx: int, perms: dict[int, list[str]], regi_id: str | None = None) -> dict:
+        await self._find(h_role_idx)
         # 기존 권한을 모두 지우고 새로 넣는다 (commit 전까지는 확정되지 않음)
-        await self._delete_perms(h_role_idx)
-        for menu_cd, funcs in perms.items():
-            for func in _fill(set(funcs)):
+        await self.db.execute(delete(RolePermission).where(RolePermission.h_role_idx == h_role_idx))
+        for biz_cd, funcs in perms.items():
+            for name in _with_view(set(funcs)):
                 self.db.add(RolePermission(
-                    h_role_idx=h_role_idx, h_menu_cd=menu_cd, h_perm_func_cd=FUNC_CD[func],
-                    h_role_dept_cd=role.h_role_dept_cd, h_perm_regi_id=regi_id))
+                    h_role_idx=h_role_idx, h_biz_perm_cd=biz_cd, h_perm_func_cd=FUNC_CD[name],
+                    h_perm_regi_id=regi_id))
         await commit_or_409(self.db, INVALID_REQUEST)
-        return await self.role_perms(h_role_idx)
+        return await self._out(h_role_idx)
 
-    # 배정된 직원이 있으면 삭제 불가 (규칙 11). FK 에 cascade 가 없어 권한 행을 먼저 지운다
-    async def delete_role(self, h_role_idx: int) -> None:
-        role = await self._role(h_role_idx)
-        if await self.db.scalar(select(User.h_user_idx).where(User.h_role_idx == h_role_idx).limit(1)):
-            raise HTTPException(status_code=409, detail="배정된 직원이 있어 삭제할 수 없어요. 먼저 배정을 바꾸세요.")
-        await self._delete_perms(h_role_idx)
+    # 사용자가 있는 묶음은 삭제할 수 없다. 권한 줄은 DB 가 같이 지운다 (ON DELETE CASCADE)
+    async def delete(self, h_role_idx: int) -> None:
+        role = await self._find(h_role_idx)
+        count = await self._user_count(h_role_idx)
+        if count:
+            raise HTTPException(status_code=409, detail=f"이 묶음을 가진 사용자가 {count}명이라 삭제할 수 없어요.")
         await self.db.delete(role)
         await commit_or_409(self.db, INVALID_REQUEST)
 
-    # 직원에게 묶음 배정/해제. 권한은 요청마다 DB 에서 읽으므로 바로 적용된다 (세션 삭제 불필요)
-    async def assign_role(self, h_user_idx: int, h_role_idx: int | None, me_idx: int) -> None:
-        if h_user_idx == me_idx:
-            raise HTTPException(status_code=400, detail="본인 계정의 권한은 바꿀 수 없어요.")   # 규칙 5
-        user = await find_user(self.db, h_user_idx)
-        if h_role_idx is not None and (await self._role(h_role_idx)).h_role_dept_cd != user.h_dept_cd:
-            raise HTTPException(status_code=400, detail="직원의 부서와 같은 부서의 묶음만 배정할 수 있어요.")   # 규칙 2
-        user.h_role_idx = h_role_idx
+    # ── 업무권한사용자관리 ──
+    # 요청한 직원들을 읽는다. 본인이 들어 있거나 없는 번호가 있으면 아무도 바꾸지 않고 거절
+    async def _targets(self, user_ids: list[int], me_idx: int) -> list[User]:
+        ids = set(user_ids)
+        if me_idx in ids:
+            raise HTTPException(status_code=400, detail="본인 계정의 권한은 바꿀 수 없어요.")
+        users = (await self.db.scalars(select(User).where(User.h_user_idx.in_(ids)))).all()
+        if len(users) != len(ids):
+            raise HTTPException(status_code=404, detail=USER_NOT_FOUND)
+        return list(users)
+
+    # 직원들을 묶음에 추가. 한 사람은 묶음이 하나라서, 다른 묶음에 있던 사람은 옮겨진다
+    async def add_users(self, h_role_idx: int, user_ids: list[int], me_idx: int) -> dict:
+        await self._find(h_role_idx)
+        users = await self._targets(user_ids, me_idx)
+        if any(u.h_user_stat == RETIRED for u in users):
+            raise HTTPException(status_code=400, detail="퇴직한 직원은 추가할 수 없어요.")
+        targets = [u for u in users if u.h_role_idx != h_role_idx]      # 이미 있는 사람은 제외
+        moved = sum(1 for u in targets if u.h_role_idx is not None)
+        for user in targets:
+            user.h_role_idx = h_role_idx
         await commit_or_409(self.db, INVALID_REQUEST)
+        return {"changed": len(targets), "moved": moved}
+
+    # 직원들을 묶음에서 뺀다. 이 묶음이 아닌 사람은 그대로 둔다
+    async def remove_users(self, h_role_idx: int, user_ids: list[int], me_idx: int) -> dict:
+        await self._find(h_role_idx)
+        targets = [u for u in await self._targets(user_ids, me_idx) if u.h_role_idx == h_role_idx]
+        for user in targets:
+            user.h_role_idx = None
+        await commit_or_409(self.db, INVALID_REQUEST)
+        return {"changed": len(targets)}
 
 
-def get_perm_service(db: AsyncSession = Depends(get_db)) -> PermService:
-    return PermService(db)
+def get_role_service(db: AsyncSession = Depends(get_db)) -> RoleService:
+    return RoleService(db)

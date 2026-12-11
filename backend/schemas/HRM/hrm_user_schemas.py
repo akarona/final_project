@@ -45,8 +45,8 @@ class UserUpdate(BaseModel):
     h_user_stat: str | None = Field(default=None, max_length=50)
 
 
-# 직원 응답 (비밀번호 h_pswd 는 절대 내보내지 않는다)
-class UserOut(BaseModel):
+# 직원 정보 응답들이 같이 쓰는 항목 (비밀번호 h_pswd 는 절대 내보내지 않는다)
+class UserBase(BaseModel):
     # from_attributes: DB 객체(User)를 그대로 이 응답 형식으로 바꿀 수 있게
     model_config = ConfigDict(from_attributes=True)
 
@@ -54,9 +54,13 @@ class UserOut(BaseModel):
     h_user_id: str
     h_user_nm: str
     h_user_divi: str | None = None
-    h_user_stat: str | None = None
     h_dept_cd: int | None = None
     h_user_lead_yn: str = "N"
+
+
+# 직원 응답
+class UserOut(UserBase):
+    h_user_stat: str | None = None
     h_role_idx: int | None = None
     h_regi_dt: str | None = None
     h_regi_id: str | None = None
@@ -68,35 +72,6 @@ class LoginRequest(BaseModel):
     remember: bool = False
 
 
-class UserMe(BaseModel):
-    h_user_idx: int
-    h_user_id: str
-    h_user_nm: str
-    h_user_divi: str | None = None
+# 로그인한 본인 정보 응답
+class UserMe(UserBase):
     is_admin: bool = False      # 전산팀장 여부 (직원 등록/수정/삭제 권한)
-
-
-# ── 메뉴 권한 ──
-# 업무 기능은 4가지뿐 (삭제 없음). Literal 이라 DELETE 등은 422 로 거부된다
-Func = Literal["ACCESS", "VIEW", "CREATE", "UPDATE"]
-
-
-# 왼쪽 메뉴 한 칸. children 안에 하위 메뉴가 같은 모양으로 들어간다
-class MenuNode(BaseModel):
-    h_menu_cd: int
-    h_menu_nm: str
-    funcs: list[str]               # 내가 쓸 수 있는 기능 (대분류는 빈 목록)
-    children: list["MenuNode"]
-
-
-class RoleCreate(BaseModel):
-    h_role_dept_cd: Dept
-    h_role_nm: str = Field(min_length=1, max_length=50)
-
-
-class RolePermsIn(BaseModel):
-    perms: dict[int, list[Func]]     # {메뉴코드(4자리): ["ACCESS", "VIEW", ...]}
-
-
-class AssignRole(BaseModel):
-    h_role_idx: int | None = None    # None 이면 배정 해제

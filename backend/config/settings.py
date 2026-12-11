@@ -24,6 +24,7 @@ class Settings(BaseSettings):
 
     #로그인·인증 관련 정보
     session_secret: str = ""        # 세션 쿠키 서명 키. 비어 있으면 서버를 켤 때마다 새로 만들어서 재시작하면 로그인이 풀려요
+    skip_login: bool = False        # 개발용. true 면 로그인 없이 전산팀장으로 처리한다 (배포 환경에서는 절대 켜지 않는다)
 
     #변수로 인식하게 해서 주소를 하나의 문자열로 리턴
     # @property: settings.database_url 처럼 괄호 없이 값처럼 읽는다

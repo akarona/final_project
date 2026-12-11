@@ -3,7 +3,7 @@
 
 from fastapi import APIRouter, Depends
 
-from apis.HRM.deps import get_current_user, require_admin
+from apis.HRM.hrm_auth import get_current_user, require_admin
 from models.HRM.hrm_user_models import User
 from schemas.HRM.hrm_user_schemas import UserCreate, UserOut, UserUpdate
 from services.HRM.hrm_user_service import UserService, get_user_service

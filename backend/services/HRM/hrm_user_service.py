@@ -10,10 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config.database import get_db
 from models.HRM.hrm_user_models import User
 from schemas.HRM.hrm_user_schemas import LoginRequest, UserCreate, UserUpdate
-from services.HRM.hrm_common import commit_or_409, find_user
+from services.HRM.hrm_comm_service import commit_or_409
 
 RETIRED = "퇴직"   # 이 상태의 직원은 로그인할 수 없다
 DUPLICATE_ID = "이미 등록된 아이디예요."
+USER_NOT_FOUND = "직원을 찾을 수 없어요."
 
 SELF_LOCKED_FIELDS = ("h_dept_cd", "h_user_lead_yn", "h_user_stat")          # 본인은 못 바꾸는 항목
 REQUIRED_FIELDS = ("h_user_id", "h_user_nm", "h_dept_cd", "h_user_lead_yn")  # 비울 수 없는 항목
@@ -56,7 +57,11 @@ class UserService:
         return (await self.db.scalars(stmt)).all()
 
     async def get(self, h_user_idx: int) -> User:
-        return await find_user(self.db, h_user_idx)
+        # db.get: 기본키(번호)로 1건 조회. 없으면 None
+        user = await self.db.get(User, h_user_idx)
+        if user is None:
+            raise HTTPException(status_code=404, detail=USER_NOT_FOUND)
+        return user
 
     async def get_by_user_id(self, h_user_id: str) -> User | None:
         return await self.db.scalar(select(User).where(User.h_user_id == h_user_id))
@@ -67,9 +72,9 @@ class UserService:
         data = payload.model_dump(exclude={"password"})
         # bcrypt 는 CPU 를 오래 써서 스레드로 넘긴다 (이벤트 루프에서 돌리면 다른 요청이 모두 멈춘다)
         hashed = await asyncio.to_thread(hash_password, payload.password)
-        # h_role_dept_cd 는 NOT NULL 이고 항상 h_dept_cd 와 같다
+        # h_user_dept_cd 는 NOT NULL 이고 항상 h_dept_cd 와 같다
         # **data: dict 의 항목들을 h_user_id=..., h_user_nm=... 처럼 풀어서 넣는다
-        user = User(**data, h_role_dept_cd=payload.h_dept_cd, h_pswd=hashed, h_regi_id=regi_id)
+        user = User(**data, h_user_dept_cd=payload.h_dept_cd, h_pswd=hashed, h_regi_id=regi_id)
         # add 는 저장 예약, commit 때 실제 저장, refresh 는 DB 가 채운 값(번호 등) 다시 읽기
         self.db.add(user)
         await commit_or_409(self.db, DUPLICATE_ID)
@@ -87,8 +92,8 @@ class UserService:
         password = changes.pop("password", None)
         self._check_required(changes)
         if "h_dept_cd" in changes and changes["h_dept_cd"] != user.h_dept_cd:
-            user.h_role_idx = None                       # 부서를 옮기면 이전 부서의 묶음은 해제 (규칙 7)
-            user.h_role_dept_cd = changes["h_dept_cd"]   # 두 부서 컬럼은 항상 같은 값
+            user.h_role_idx = None                       # 부서를 옮기면 이전 업무의 묶음은 해제
+            user.h_user_dept_cd = changes["h_dept_cd"]   # 두 부서 컬럼은 항상 같은 값
         # setattr(user, "h_user_nm", 값) 은 user.h_user_nm = 값 과 같다
         for key, value in changes.items():
             setattr(user, key, value)
