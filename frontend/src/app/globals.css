@@ -4,23 +4,67 @@ body { margin: 0; font-family: system-ui, "Malgun Gothic", sans-serif; backgroun
 /* .card = 로그인 상자. margin 의 auto 로 가로 가운데 정렬 */
 .card { max-width: 360px; margin: 12vh auto; padding: 32px; background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
 .card h1 { margin: 0 0 20px; font-size: 22px; }
+/* 입력칸, 버튼, 오류 문구 */
 label { display: block; margin-bottom: 12px; font-size: 14px; }
 input[type=text], input[type=password] { width: 100%; margin-top: 4px; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
 button { padding: 10px 16px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-size: 14px; cursor: pointer; }
 button:disabled { opacity: .6; }
 .error { color: #dc2626; font-size: 13px; margin: 8px 0; }
+/* .wrap = 로그인 화면을 뺀 화면들의 본문 영역 */
 .wrap { max-width: 960px; margin: 0 auto; padding: 24px; }
 /* flex + space-between: 제목은 왼쪽, 로그아웃은 오른쪽 끝에 배치 */
 .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+/* 표 */
 table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; }
 th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
 th { background: #f9fafb; }
-/* 대시보드: 왼쪽 메뉴 + 오른쪽 본문. flex: 1 은 남는 너비를 본문이 모두 차지 */
+/* 화면 배치: 왼쪽 메뉴 + 본문 + 오른쪽 챗봇. flex: 1 은 남는 너비를 본문이 모두 차지 */
 .layout { display: flex; min-height: 100vh; }
 .layout .wrap { flex: 1; }
-.side { width: 220px; padding: 24px 16px; background: #fff; border-right: 1px solid #e5e7eb; font-size: 14px; }
-.side ul { list-style: none; margin: 0; padding: 0; }
-.side li { padding: 6px 0; }
-/* 대분류는 굵게, 하위 메뉴는 보통 굵기로 안쪽에 */
-.side > ul > li > span { font-weight: 700; }
-.side ul ul { margin-top: 6px; padding-left: 12px; }
+/* 권한 화면 (업무권한관리, 업무권한사용자관리) */
+.perm { min-width: 0; }
+.perm .top { margin-bottom: 20px; }
+.perm .top h1 { margin: 0; font-size: 26px; }
+.perm .top p { margin: 4px 0 0; color: #8b95a1; font-size: 14px; }
+/* 흰 덩어리 하나. header 는 제목과 버튼을 양 끝에 배치 */
+.perm .panel { background: #fff; border-radius: 20px; padding: 22px 24px; margin-bottom: 12px; }
+.perm .panel header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.perm h2 { margin: 0 0 10px; font-size: 17px; }
+.perm header h2 { margin: 0; }
+.perm .actions { display: flex; gap: 6px; }
+/* 버튼 종류: 기본(파랑) / plain(회색) / danger(빨강) */
+.perm button.plain { background: #f2f4f6; color: #4e5968; }
+.perm button.danger { background: #fff0f1; color: #f04452; }
+.perm button:disabled { cursor: default; }
+/* 권한 묶음 선택 칩 */
+.perm .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.perm .chips button { background: #f2f4f6; color: #4e5968; font-weight: 600; }
+.perm .chips button[aria-pressed="true"] { background: #e8f3ff; color: #1b64da; font-weight: 700; }
+.perm .chips button.add { background: none; color: #8b95a1; }
+.perm input.role-name { width: 220px; max-width: 100%; margin: 0; font-size: 17px; font-weight: 700; background: #f2f4f6; border-color: transparent; }
+/* 표 */
+.perm .scroll { overflow-x: auto; }
+.perm th, .perm td { white-space: nowrap; }
+.perm .center { text-align: center; }
+.perm input[type=checkbox] { width: 20px; height: 20px; vertical-align: middle; cursor: pointer; }
+.perm input[type=checkbox]:disabled { cursor: default; }
+.perm tr.clickable { cursor: pointer; }
+.perm tr.sel td { background: #e8f3ff; }
+/* 표 안에서 묶음을 고르는 버튼: 글자처럼 보이게 */
+.perm button.link { padding: 0; background: none; color: inherit; font-weight: 700; }
+.perm .empty { color: #8b95a1; padding: 24px 10px; text-align: center; }
+.perm input.search { width: 100%; margin-bottom: 6px; padding: 10px 14px; border: 0; border-radius: 12px; background: #f2f4f6; font-size: 14px; }
+.perm .hint { color: #8b95a1; font-size: 13px; margin: 12px 0; }
+/* 처리 결과 문구. bad 는 실패 */
+.perm .msg { margin: 12px 0; padding: 11px 15px; border-radius: 12px; background: #e8f3ff; color: #1b64da; font-weight: 600; font-size: 13px; }
+.perm .msg.bad { background: #fff0f1; color: #f04452; }
+/* 사용자추가 입력 폼 (화면 위쪽). 칸은 3열, 너비가 좁으면 자동으로 2열·1열 */
+.perm .user-form .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 16px; }
+.perm .user-form label { margin: 0; }
+.perm .user-form input:not([type=checkbox]), .perm .user-form select { width: 100%; height: 42px; margin-top: 4px; padding: 0 10px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; font: inherit; }
+/* align-self: end → 팀장 체크칸을 옆 입력칸들과 아래 줄에 맞춘다 */
+.perm .user-form label.check { display: flex; align-items: center; gap: 8px; align-self: end; height: 42px; }
+.perm .user-form .actions { justify-content: flex-end; align-items: center; gap: 16px; margin-top: 16px; }
+.perm .user-form .actions a { color: #1b64da; font-size: 13px; }
+/* 3열: minmax 만으로는 넓은 화면에서 4열이 될 수 있어 고정 */
+@media (min-width: 1200px) { .perm .user-form .fields { grid-template-columns: repeat(3, 1fr); } }

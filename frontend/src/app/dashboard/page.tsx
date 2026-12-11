@@ -2,22 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import SideMenu from "@/components/SideMenu";
+import ChatPanel from "@/components/ChatPanel";
 import { api, MenuNode, Me, User } from "@/lib/api";
+import { leaveExpiredSession } from "@/lib/session";
 
-// 메뉴 목록 그리기. 하위 메뉴가 있으면 자기 자신(MenuList)을 다시 써서 안쪽에 그린다
-function MenuList({ nodes }: { nodes: MenuNode[] }) {
-  return (
-    <ul>
-      {nodes.map((n) => (
-        <li key={n.h_menu_cd}>
-          <span>{n.h_menu_nm}</span>
-          {n.children.length > 0 && <MenuList nodes={n.children} />}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
+// 직원 목록 화면 (로그인 후 첫 화면)
 // "use client"(맨 윗줄): 서버가 아닌 브라우저에서 동작하는 화면이라는 표시
 export default function DashboardPage() {
   const router = useRouter();
@@ -31,13 +21,11 @@ export default function DashboardPage() {
     // Promise.all: 세 요청을 동시에 보내고 모두 끝날 때까지 기다린다
     Promise.all([api<Me>("/auth/me"), api<User[]>("/hrm/user"), api<MenuNode[]>("/hrm/perm/menus")])
       .then(([m, u, menu]) => { setMe(m); setUsers(u); setMenus(menu); })
-      .catch(async () => {
-        // 세션 만료 등: 남은 쿠키를 먼저 지워야 proxy.ts 가 /login 을 다시 /dashboard 로 보내지 않는다
-        await api("/auth/logout", { method: "POST" }).catch(() => {});
-        router.replace("/login");
-      });
+      // 세션 만료 등으로 실패하면 로그인 화면으로
+      .catch(() => leaveExpiredSession(router));
   }, [router]);
 
+  // 로그아웃 버튼: 백엔드가 세션 쿠키를 지운 뒤 로그인 화면으로
   async function logout() {
     await api("/auth/logout", { method: "POST" });
     router.replace("/login");
@@ -45,9 +33,7 @@ export default function DashboardPage() {
 
   return (
     <div className="layout">
-      <nav className="side">
-        <MenuList nodes={menus} />
-      </nav>
+      <SideMenu menus={menus} />
       <div className="wrap">
         <div className="bar">
           <h1>직원 목록</h1>
@@ -67,6 +53,7 @@ export default function DashboardPage() {
           </tbody>
         </table>
       </div>
+      <ChatPanel context="직원 목록" />
     </div>
   );
 }

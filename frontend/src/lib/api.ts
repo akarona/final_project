@@ -1,5 +1,6 @@
 // 백엔드 호출 도우미. /api/* 는 next.config.ts 의 rewrites 로 FastAPI 에 전달된다.
 
+// 백엔드가 오류를 돌려줬을 때 던지는 오류. status 로 종류를 구분한다 (401 로그인 안 됨, 403 권한 없음)
 export class ApiError extends Error {
   // public status: this.status 에 저장하는 코드를 줄여 쓴 것
   constructor(public status: number, message: string) {
@@ -26,11 +27,14 @@ export async function api<T = void>(path: string, init: RequestInit = {}): Promi
 }
 
 // 백엔드가 돌려주는 데이터의 모양 (백엔드 스키마와 맞춰야 한다)
+// 로그인한 직원 본인 (GET /auth/me)
 export type Me = {
   h_user_idx: number;
   h_user_id: string;
   h_user_nm: string;
   h_user_divi: string | null;
+  h_dept_cd: number | null;
+  h_user_lead_yn: string;
   is_admin: boolean;
 };
 
@@ -42,6 +46,18 @@ export type MenuNode = {
   children: MenuNode[];
 };
 
+// 권한: { 업무코드: [작업 이름] }. 예: { 3: ["VIEW", "CREATE"] }
+export type Perms = Record<number, string[]>;
+
+// 권한 묶음 하나 (GET /hrm/perm/roles)
+export type Role = {
+  h_role_idx: number;
+  h_role_nm: string;
+  perms: Perms;
+  user_count: number;
+};
+
+// 직원 한 명 (GET /hrm/user). h_role_idx 는 배정된 권한 묶음 번호 (없으면 null)
 export type User = {
   h_user_idx: number;
   h_user_id: string;

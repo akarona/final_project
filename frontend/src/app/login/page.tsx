@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 
+// 로그인 화면. 성공하면 백엔드가 세션 쿠키를 심어 주고 대시보드로 이동한다
 export default function LoginPage() {
   const router = useRouter();
   const [error, setError] = useState("");
