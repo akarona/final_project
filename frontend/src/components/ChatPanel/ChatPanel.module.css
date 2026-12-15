@@ -1,0 +1,27 @@
+/* 오른쪽 챗봇 영역 전용 스타일 */
+/* sticky + 100vh: 본문을 내려도 챗봇이 화면에 남는다 */
+.panel { position: sticky; top: 0; height: 100vh; width: 340px; flex: none; display: flex; flex-direction: column; gap: 12px; padding: 0 18px 18px; background: #fff; border-left: 1px solid #e5e7eb; font-size: 14px; }
+.head { display: flex; justify-content: space-between; align-items: center; flex: none; min-height: 72px; font-size: 17px; font-weight: 700; }
+.panel .close { width: 36px; height: 36px; padding: 0; background: none; color: #8b95a1; font-size: 22px; line-height: 1; }
+.panel .close:hover { background: #f2f4f6; color: #191f28; }
+.context { flex: none; padding: 14px 16px; border-radius: 16px; background: #f2f4f6; color: #4e5968; font-size: 13px; }
+.context b { color: #191f28; }
+
+/* 대화 내용. flex: 1 로 입력창을 맨 아래로 민다 */
+.log { flex: 1; min-height: 0; overflow-y: auto; }
+.turn { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.q, .a { max-width: 88%; padding: 11px 15px; border-radius: 18px; overflow-wrap: anywhere; }
+.q { align-self: flex-end; background: #3182f6; color: #fff; }
+.a { align-self: flex-start; background: #f2f4f6; }
+
+.ask { display: flex; gap: 8px; flex: none; }
+.panel .ask input { flex: 1; min-width: 0; margin: 0; }
+.panel .ask button { white-space: nowrap; }
+
+/* 닫았을 때 오른쪽 아래에 뜨는 버튼 */
+.fab { position: fixed; right: 24px; bottom: 24px; padding: 14px 22px; border-radius: 16px; font-weight: 700; box-shadow: 0 8px 20px rgba(25,31,40,.16); }
+
+/* 좁은 화면에서는 챗봇이 본문 위에 겹쳐서 열린다 */
+@media (max-width: 900px) {
+  .panel { position: fixed; right: 0; width: 290px; z-index: 2; box-shadow: -8px 0 24px rgba(25,31,40,.14); }
+}
