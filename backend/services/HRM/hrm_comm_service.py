@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.HRM.hrm_user_models import User
 
 CHIEF_DEPT = 90    # 전산 부서 코드
+INVALID_REQUEST = "처리할 수 없는 요청이에요."
 
 
 # 전산팀장 = 전산 부서(90) + 팀장급('Y'). 권한 부여·회수와 직원 등록/수정/삭제 가능

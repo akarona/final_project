@@ -22,7 +22,7 @@ export default function UserList({ users }: { users: User[] }) {
                 <td>{positionName(u.h_user_lead_yn)}</td>
                 <td>{u.h_user_stat ?? "-"}</td>
                 {/* "2026-12-11 16:00:00" 에서 앞의 날짜 10글자만 */}
-                <td>{u.h_regi_dt?.slice(0, 10) ?? "-"}</td>
+                <td>{u.h_user_regi_dt?.slice(0, 10) ?? "-"}</td>
               </tr>
             ))}
             {users.length === 0 && <tr><td colSpan={6} className="empty">등록된 사용자가 없습니다.</td></tr>}

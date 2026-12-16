@@ -10,6 +10,9 @@ export function deptName(code: number | null): string | undefined {
   return DEPTS.find(([cd]) => cd === code)?.[1];
 }
 
+// 퇴직한 직원의 h_user_stat 값 (백엔드 hrm_user_service.py 의 RETIRED 와 같다)
+export const RETIRED = "퇴직";
+
 // 직책 이름. h_user_lead_yn 이 "Y" 면 팀장
 export function positionName(leadYn: string): string {
   return leadYn === "Y" ? "팀장" : "사원";

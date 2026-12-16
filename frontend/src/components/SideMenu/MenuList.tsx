@@ -1,11 +1,16 @@
 // 사이드메뉴의 메뉴 목록 (펼친 상태)
 import Link from "next/link";
 import { MenuNode } from "@/lib/api";
+import { MENU } from "@/lib/menu";
 import MenuIcon from "./icons";
 import styles from "./SideMenu.module.css";
 
 // 화면이 만들어진 메뉴만 { 메뉴코드: 주소 } 로 적는다. 여기 없는 메뉴는 글자만 보인다
-const LINKS: Record<number, string> = { 4002: "/users/new", 9001: "/perm", 9002: "/perm/users" };
+const LINKS: Record<number, string> = {
+  [MENU.USER_ADD]: "/users/new",
+  [MENU.PERM_ROLES]: "/perm",
+  [MENU.PERM_USERS]: "/perm/users",
+};
 
 type Props = {
   nodes: MenuNode[];

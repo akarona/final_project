@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.database import get_db
 from models.HRM.hrm_user_models import Menu, Role, RolePermission, User
-from services.HRM.hrm_comm_service import commit_or_409, is_chief
+from services.HRM.hrm_comm_service import INVALID_REQUEST, commit_or_409, is_chief
 from services.HRM.hrm_user_service import RETIRED, USER_NOT_FOUND
 
 # 작업: VIEW(조회) CREATE(등록) UPDATE(변경) DELETE(삭제) PROCESS(처리)
@@ -53,6 +53,11 @@ async def read_role_perms(db: AsyncSession, h_role_idx: int | None = None) -> di
     return result
 
 
+# 묶음 하나의 권한 {업무코드: [작업 이름]}. 권한이 없으면 빈 dict
+async def read_one_role_perms(db: AsyncSession, h_role_idx: int) -> dict[int, list[str]]:
+    return (await read_role_perms(db, h_role_idx)).get(h_role_idx, {})
+
+
 # 직원이 메뉴 하나에서 쓸 수 있는 기능. granted 는 배정된 묶음의 {업무코드: [작업 이름]}
 def _menu_funcs(user: User, menu: Menu, granted: dict[int, list[str]]) -> set[str]:
     lead = user.h_user_lead_yn == "Y"
@@ -76,10 +81,10 @@ class PermService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    # 사용 중인 메뉴를 hrm_menu 에서 읽어 {메뉴코드: Menu} 로 돌려준다 (h_sort_no 순서)
+    # 사용 중인 메뉴를 hrm_menu 에서 읽어 {메뉴코드: Menu} 로 돌려준다 (h_menu_sort_no 순서)
     async def menus(self) -> dict[int, Menu]:
         rows = await self.db.scalars(
-            select(Menu).where(Menu.h_menu_use_yn == "Y").order_by(Menu.h_sort_no, Menu.h_menu_cd))
+            select(Menu).where(Menu.h_menu_use_yn == "Y").order_by(Menu.h_menu_sort_no, Menu.h_menu_cd))
         used = {menu.h_menu_cd: menu for menu in rows}
 
         # 위로 따라 올라가며 확인: 상위 메뉴가 하나라도 사용 안 함(N)이면 하위 메뉴도 뺀다
@@ -98,9 +103,7 @@ class PermService:
     async def my_funcs(self, user: User, menus: dict[int, Menu] | None = None) -> dict[int, set[str]]:
         if menus is None:
             menus = await self.menus()
-        granted = {}
-        if user.h_role_idx:
-            granted = (await read_role_perms(self.db, user.h_role_idx)).get(user.h_role_idx, {})
+        granted = await read_one_role_perms(self.db, user.h_role_idx) if user.h_role_idx else {}
         result: dict[int, set[str]] = {}
         for menu_cd, menu in menus.items():
             funcs = _menu_funcs(user, menu, granted)
@@ -137,7 +140,6 @@ def get_perm_service(db: AsyncSession = Depends(get_db)) -> PermService:
 
 # ════ 권한 묶음 관리 ════
 DUPLICATE_NAME = "같은 이름의 묶음이 이미 있어요."
-INVALID_REQUEST = "처리할 수 없는 요청이에요."
 
 
 # 등록·변경·삭제·처리를 켜면 조회도 함께 켜진다 (보지 못하는 자료는 고칠 수 없으므로)
@@ -166,7 +168,7 @@ class RoleService:
     # 묶음 하나를 DB 에서 다시 읽어 응답으로 만든다
     async def _out(self, h_role_idx: int) -> dict:
         role = await self._find(h_role_idx)
-        perms = (await read_role_perms(self.db, h_role_idx)).get(h_role_idx, {})
+        perms = await read_one_role_perms(self.db, h_role_idx)
         return _role_out(role, perms, await self._user_count(h_role_idx))
 
     # ── 업무권한관리 ──
@@ -187,22 +189,31 @@ class RoleService:
         await self.db.refresh(role)
         return await self._out(role.h_role_idx)
 
-    async def rename(self, h_role_idx: int, h_role_nm: str) -> dict:
+    async def rename(self, h_role_idx: int, h_role_nm: str, updt_id: str) -> dict:
         role = await self._find(h_role_idx)
         role.h_role_nm = h_role_nm
+        if self.db.is_modified(role):     # 이름이 실제로 바뀔 때만 수정자를 남긴다
+            role.h_role_updt_id = updt_id
         await commit_or_409(self.db, DUPLICATE_NAME)
         return await self._out(h_role_idx)
 
     # 묶음의 권한을 통째로 교체. 저장하면 그 묶음을 가진 직원 모두에게 바로 적용된다
-    async def set_perms(self, h_role_idx: int, perms: dict[int, list[str]], regi_id: str | None = None) -> dict:
-        await self._find(h_role_idx)
-        # 기존 권한을 모두 지우고 새로 넣는다 (commit 전까지는 확정되지 않음)
-        await self.db.execute(delete(RolePermission).where(RolePermission.h_role_idx == h_role_idx))
-        for biz_cd, funcs in perms.items():
-            for name in _with_view(set(funcs)):
-                self.db.add(RolePermission(
-                    h_role_idx=h_role_idx, h_biz_perm_cd=biz_cd, h_perm_func_cd=FUNC_CD[name],
-                    h_perm_regi_id=regi_id))
+    async def set_perms(self, h_role_idx: int, perms: dict[int, list[str]], me_id: str) -> dict:
+        role = await self._find(h_role_idx)
+        wanted = {biz_cd: _with_view(set(funcs)) for biz_cd, funcs in perms.items() if funcs}
+        saved = await read_one_role_perms(self.db, h_role_idx)
+        # 저장된 것과 같으면 아무것도 쓰지 않는다
+        if wanted != {biz_cd: set(funcs) for biz_cd, funcs in saved.items()}:
+            # 기존 권한을 모두 지우고 새로 넣는다 (commit 전까지는 확정되지 않음)
+            await self.db.execute(delete(RolePermission).where(RolePermission.h_role_idx == h_role_idx))
+            for biz_cd, funcs in wanted.items():
+                for name in funcs:
+                    self.db.add(RolePermission(
+                        h_role_idx=h_role_idx, h_biz_perm_cd=biz_cd, h_perm_func_cd=FUNC_CD[name],
+                        h_perm_regi_id=me_id))
+            # 권한은 다른 표에 있어 묶음 행은 바뀌지 않으므로 수정일시를 직접 넣는다
+            role.h_role_updt_id = me_id
+            role.h_role_updt_dt = func.now()
         await commit_or_409(self.db, INVALID_REQUEST)
         return await self._out(h_role_idx)
 
@@ -227,7 +238,7 @@ class RoleService:
         return list(users)
 
     # 직원들을 묶음에 추가. 한 사람은 묶음이 하나라서, 다른 묶음에 있던 사람은 옮겨진다
-    async def add_users(self, h_role_idx: int, user_ids: list[int], me_idx: int) -> dict:
+    async def add_users(self, h_role_idx: int, user_ids: list[int], me_idx: int, updt_id: str) -> dict:
         await self._find(h_role_idx)
         users = await self._targets(user_ids, me_idx)
         if any(u.h_user_stat == RETIRED for u in users):
@@ -236,15 +247,17 @@ class RoleService:
         moved = sum(1 for u in targets if u.h_role_idx is not None)
         for user in targets:
             user.h_role_idx = h_role_idx
+            user.h_user_updt_id = updt_id
         await commit_or_409(self.db, INVALID_REQUEST)
         return {"changed": len(targets), "moved": moved}
 
     # 직원들을 묶음에서 뺀다. 이 묶음이 아닌 사람은 그대로 둔다
-    async def remove_users(self, h_role_idx: int, user_ids: list[int], me_idx: int) -> dict:
+    async def remove_users(self, h_role_idx: int, user_ids: list[int], me_idx: int, updt_id: str) -> dict:
         await self._find(h_role_idx)
         targets = [u for u in await self._targets(user_ids, me_idx) if u.h_role_idx == h_role_idx]
         for user in targets:
             user.h_role_idx = None
+            user.h_user_updt_id = updt_id
         await commit_or_409(self.db, INVALID_REQUEST)
         return {"changed": len(targets)}
 

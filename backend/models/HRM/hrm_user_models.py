@@ -16,10 +16,6 @@ from config.database import Base
 TinyInt = Integer().with_variant(TINYINT(unsigned=True), "mysql")
 
 
-def _now_str() -> str:
-    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-
 # 클래스 1개 = DB 테이블 1개, 아래 속성 1개 = 컬럼 1개
 class User(Base):
     __tablename__ = "hrm_user"
@@ -33,9 +29,11 @@ class User(Base):
     # nullable=True: 비워둘 수 있는 컬럼
     h_user_divi: Mapped[str | None] = mapped_column(String(100), nullable=True)   # 표시용 구분(직책 등)
     h_user_stat: Mapped[str | None] = mapped_column(String(50), nullable=True)
-    # default: 값을 안 주면 저장할 때 이 함수의 결과(현재 시각)를 넣는다
-    h_regi_dt: Mapped[str | None] = mapped_column(String(50), default=_now_str)
-    h_regi_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    h_user_regi_dt: Mapped[datetime | None] = mapped_column(DateTime, server_default=func.now())
+    h_user_regi_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # 수정일시·수정자: 한 번도 수정하지 않았으면 NULL. onupdate: 행을 고칠 때 현재 시각을 넣는다
+    h_user_updt_dt: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, onupdate=func.now())
+    h_user_updt_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     # 권한: 부서 코드, 배정된 묶음(없으면 NULL), 팀장급 여부('Y'/'N')
     # h_user_dept_cd 는 NOT NULL 이며 항상 h_dept_cd 와 같은 값을 넣는다. (h_lead_yn 은 h_user_lead_yn 과 중복이라 쓰지 않는다)
     h_dept_cd: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -54,6 +52,8 @@ class Role(Base):
     # server_default: DB 가 직접 현재 시각을 채운다
     h_role_regi_dt: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     h_role_regi_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    h_role_updt_dt: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, onupdate=func.now())
+    h_role_updt_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
 
 # 묶음 × 업무 × 작업. 화면에서 체크한 칸 하나가 한 줄
@@ -67,6 +67,8 @@ class RolePermission(Base):
     h_perm_func_cd: Mapped[int] = mapped_column(TinyInt, primary_key=True)
     h_perm_regi_dt: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     h_perm_regi_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    h_perm_updt_dt: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, onupdate=func.now())
+    h_perm_updt_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
 
 # 메뉴 한 개가 한 줄. 대분류(1000 등) 아래에 하위 메뉴가 달린다
@@ -78,7 +80,9 @@ class Menu(Base):
     # 같은 테이블을 참조: 상위 메뉴도 hrm_menu 의 한 줄이다. 대분류는 NULL
     h_up_menu_cd: Mapped[int | None] = mapped_column(ForeignKey("hrm_menu.h_menu_cd"), nullable=True)
     h_biz_perm_cd: Mapped[int | None] = mapped_column(TinyInt, nullable=True)     # 대분류·권한 관리 메뉴는 NULL
-    h_sort_no: Mapped[int] = mapped_column(Integer)                               # 같은 상위 메뉴 안에서의 순서
+    h_menu_sort_no: Mapped[int] = mapped_column(Integer)                               # 같은 상위 메뉴 안에서의 순서
     h_menu_use_yn: Mapped[str] = mapped_column(String(1), default="Y", server_default="Y")
-    h_regi_dt: Mapped[datetime | None] = mapped_column(DateTime, server_default=func.now())
-    h_regi_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    h_menu_regi_dt: Mapped[datetime | None] = mapped_column(DateTime, server_default=func.now())
+    h_menu_regi_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    h_menu_updt_dt: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, onupdate=func.now())
+    h_menu_updt_id: Mapped[str | None] = mapped_column(String(100), nullable=True)

@@ -6,13 +6,13 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PageShell from "@/components/PageShell";
-import { api, ApiError, MenuNode, User } from "@/lib/api";
-import { findMenu } from "@/lib/menu";
-import { DEPTS } from "@/lib/org";
-import { leaveExpiredSession } from "@/lib/session";
+import { api, MenuNode, User } from "@/lib/api";
+import { findMenu, MENU } from "@/lib/menu";
+import { deptName, DEPTS, positionName } from "@/lib/org";
+import { explainError } from "@/lib/session";
+import StatusMessage, { Message } from "@/components/StatusMessage";
 import UserList from "./_components/UserList";
-
-const MENU_USER_ADD = 4002;
+import { useConfirm } from "@/components/ConfirmDialog";
 
 // 입력값 검사. 문제가 있으면 안내 문구, 없으면 빈 문자열
 function checkForm(name: string, id: string, password: string, confirm: string): string {
@@ -29,17 +29,15 @@ export default function UserAddPage() {
   const [menus, setMenus] = useState<MenuNode[] | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState<{ text: string; bad?: boolean }>({ text: "" });
+  const [message, setMessage] = useState<Message>({ text: "" });
   const [busy, setBusy] = useState(false);     // 저장 중에는 버튼을 막는다 (두 번 등록 방지)
+  const { confirm, dialog } = useConfirm();
 
   useEffect(() => {
     // 메뉴(권한 확인용)와 사용자 목록을 동시에 불러온다
     Promise.all([api<MenuNode[]>("/hrm/perm/menus"), api<User[]>("/hrm/user")])
       .then(([menu, list]) => { setUsers(list); setMenus(menu); })
-      .catch(async (e) => {
-        if (e instanceof ApiError && e.status === 401) await leaveExpiredSession(router);
-        else setError(e instanceof ApiError ? e.message : "서버에 연결할 수 없어요.");
-      });
+      .catch(async (e) => setError(await explainError(e, router)));
   }, [router]);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -55,6 +53,13 @@ export default function UserAddPage() {
       setMessage({ text: problem, bad: true });
       return;
     }
+    // 비밀번호는 확인 창에 보여주지 않는다
+    const agreed = await confirm({
+      title: "사용자를 등록할까요?",
+      details: [`아이디: ${id}`, `이름: ${name}`, `부서: ${deptName(Number(value("dept")))}`, `직책: ${positionName(data.get("lead") ? "Y" : "N")}`],
+      okText: "등록",
+    });
+    if (!agreed) return;
     setBusy(true);
     setMessage({ text: "" });
     try {
@@ -72,20 +77,20 @@ export default function UserAddPage() {
       setUsers((list) => [...list, made]);     // 아래 목록에 바로 보이게
       setMessage({ text: `${made.h_user_nm}(${made.h_user_id}) 사용자를 추가했습니다.` });
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) await leaveExpiredSession(router);
       // 아이디 중복(409) 등은 백엔드가 보낸 문구를 그대로 보여준다
-      setMessage({ text: err instanceof ApiError ? err.message : "서버에 연결할 수 없어요.", bad: true });
+      setMessage({ text: await explainError(err, router), bad: true });
     } finally {
       setBusy(false);
     }
   }
 
-  const canCreate = menus ? findMenu(menus, MENU_USER_ADD)?.funcs.includes("CREATE") ?? false : false;
+  const canCreate = menus ? findMenu(menus, MENU.USER_ADD)?.funcs.includes("CREATE") ?? false : false;
 
   return (
     <PageShell
       menus={menus} allowed={canCreate} error={error}
       title="사용자추가" note="새 직원의 계정을 만듭니다. 업무 권한은 만든 뒤에 업무권한사용자관리에서 줍니다."
+      module="HRM"
       context="사용자추가"
     >
       <form className="panel user-form" onSubmit={submit} noValidate>
@@ -103,7 +108,7 @@ export default function UserAddPage() {
           <label className="check"><input type="checkbox" name="lead" /> 팀장</label>
         </div>
 
-        {message.text && <p className={message.bad ? "msg bad" : "msg"} role="status">{message.text}</p>}
+        <StatusMessage message={message} />
         <div className="actions">
           <Link href="/perm/users">업무권한사용자관리로 이동</Link>
           <button type="submit" disabled={busy}>{busy ? "저장 중..." : "추가"}</button>
@@ -111,6 +116,7 @@ export default function UserAddPage() {
       </form>
 
       <UserList users={users} />
+      {dialog}
     </PageShell>
   );
 }

@@ -4,15 +4,16 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from apis.HRM.hrm_auth import router as auth_router
+from apis.CHATBOT.chatbot import chatbot_router
+from apis.HRM.hrm_auth import auth_router
 from apis.HRM.hrm_perm import perm_router
 from apis.HRM.hrm_user import user_router
 from config.database import engine
 
 
 # 앱이 켜지고 꺼질 때 실행할 코드 ──────────────────────────────
-@asynccontextmanager
 # lifespan: yield 위는 서버가 켜질 때, yield 아래는 꺼질 때 실행된다
+@asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
     # DB 연결을 정리하고 종료
@@ -33,7 +34,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 라우터 등록  ──────────────────────────────
+# 라우터 등록 ──────────────────────────────
 app.include_router(auth_router)   # /auth/*      로그인
 app.include_router(user_router)   # /hrm/user  직원 저장/조회/수정/삭제
 app.include_router(perm_router)   # /hrm/perm  메뉴 권한 (묶음/배정/내 메뉴)
+app.include_router(chatbot_router)  # /chatbot    챗봇 (모든 모듈 공용)

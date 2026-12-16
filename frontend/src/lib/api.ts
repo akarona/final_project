@@ -38,6 +38,10 @@ export type Me = {
   is_admin: boolean;
 };
 
+// 챗봇 (POST /chatbot/ask). module 은 질문한 화면이 속한 모듈
+export type ModuleCd = "CRM" | "IMS" | "SRM" | "FMS" | "HRM";
+export type ChatAnswer = { answer: string; tools: string[] };
+
 // 왼쪽 메뉴 한 칸. children 에 하위 메뉴가 같은 모양으로 들어 있다
 export type MenuNode = {
   h_menu_cd: number;
@@ -67,6 +71,8 @@ export type User = {
   h_dept_cd: number | null;
   h_user_lead_yn: string;
   h_role_idx: number | null;
-  h_regi_dt: string | null;
-  h_regi_id: string | null;
+  h_user_regi_dt: string | null;
+  h_user_regi_id: string | null;
+  h_user_updt_dt: string | null;
+  h_user_updt_id: string | null;
 };

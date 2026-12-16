@@ -43,10 +43,10 @@ async def create_role(
 # 이름 바꾸기
 @perm_router.patch("/roles/{h_role_idx}", response_model=RoleOut)
 async def rename_role(
-    h_role_idx: int, payload: RoleNameIn, _: User = Depends(require_perm(PERM_SETUP, "UPDATE")),
+    h_role_idx: int, payload: RoleNameIn, me: User = Depends(require_perm(PERM_SETUP, "UPDATE")),
     service: RoleService = Depends(get_role_service),
 ):
-    return await service.rename(h_role_idx, payload.h_role_nm)
+    return await service.rename(h_role_idx, payload.h_role_nm, me.h_user_id)
 
 
 # 체크한 권한 저장 (통째로 교체)
@@ -73,7 +73,7 @@ async def add_role_users(
     h_role_idx: int, payload: RoleUsersIn, me: User = Depends(require_perm(PERM_USERS, "UPDATE")),
     service: RoleService = Depends(get_role_service),
 ):
-    return await service.add_users(h_role_idx, payload.user_ids, me.h_user_idx)
+    return await service.add_users(h_role_idx, payload.user_ids, me.h_user_idx, me.h_user_id)
 
 
 # 여러 명을 한 번에 빼야 해서 DELETE 대신 POST 로 번호 목록을 받는다
@@ -82,4 +82,4 @@ async def remove_role_users(
     h_role_idx: int, payload: RoleUsersIn, me: User = Depends(require_perm(PERM_USERS, "DELETE")),
     service: RoleService = Depends(get_role_service),
 ):
-    return await service.remove_users(h_role_idx, payload.user_ids, me.h_user_idx)
+    return await service.remove_users(h_role_idx, payload.user_ids, me.h_user_idx, me.h_user_id)

@@ -5,8 +5,11 @@
 import { useState } from "react";
 import { api, Perms, Role } from "@/lib/api";
 import { usePermData } from "./usePermData";
-import { AREAS, MENU_ROLES, OPS } from "./constants";
+import { AREAS, OPS } from "./constants";
+import { MENU } from "@/lib/menu";
 import PageShell from "@/components/PageShell";
+import StatusMessage from "@/components/StatusMessage";
+import { useConfirm } from "@/components/ConfirmDialog";
 import PermGrid from "./_components/PermGrid";
 
 // 저장 전 변경 내용 { 묶음번호: 권한 }. 다른 화면에 다녀와도 남도록 컴포넌트 밖에도 기억한다
@@ -18,8 +21,9 @@ function samePerms(a: Perms, b: Perms): boolean {
 }
 
 export default function PermRolesPage() {
-  const { menus, funcs, roles, current, pick, run, busy, message, setMessage, error } = usePermData(MENU_ROLES);
+  const { menus, funcs, roles, current, pick, run, busy, message, setMessage, error } = usePermData(MENU.PERM_ROLES);
   const [drafts, setDrafts] = useState(keptDrafts);
+  const { confirm, dialog } = useConfirm();
 
   // draft 가 undefined 면 그 묶음의 저장 전 내용을 버린다
   function setDraft(id: number, draft: Perms | undefined) {
@@ -33,9 +37,10 @@ export default function PermRolesPage() {
   const isUnsaved = (r: Role) => drafts[r.h_role_idx] !== undefined && !samePerms(drafts[r.h_role_idx], r.perms);
 
   // "새 묶음 1", "새 묶음 2" … 중에서 아직 없는 이름으로 만든다
-  function addRole() {
+  async function addRole() {
     let n = 1;
     while (roles.some((r) => r.h_role_nm === `새 묶음 ${n}`)) n++;
+    if (!(await confirm({ title: "권한 묶음을 등록할까요?", details: [`이름: 새 묶음 ${n}`], okText: "등록" }))) return;
     run(async () => {
       const made = await api<Role>("/hrm/perm/roles", { method: "POST", body: JSON.stringify({ h_role_nm: `새 묶음 ${n}` }) });
       pick(made.h_role_idx);
@@ -52,6 +57,13 @@ export default function PermRolesPage() {
       setMessage({ text: "묶음 이름을 입력해 주세요.", bad: true });
       return;
     }
+    const agreed = await confirm({
+      title: "묶음 이름을 수정할까요?", details: [`변경 전: ${role.h_role_nm}`, `변경 후: ${name}`], okText: "수정",
+    });
+    if (!agreed) {
+      input.value = role.h_role_nm;
+      return;
+    }
     const ok = await run(async () => {
       await api(`/hrm/perm/roles/${role.h_role_idx}`, { method: "PATCH", body: JSON.stringify({ h_role_nm: name }) });
       return "이름을 바꿨습니다.";
@@ -59,11 +71,16 @@ export default function PermRolesPage() {
     if (!ok) input.value = role.h_role_nm;
   }
 
-  function remove(role: Role) {
+  async function remove(role: Role) {
     if (role.user_count > 0) {
       setMessage({ text: `이 묶음을 가진 사용자가 ${role.user_count}명이라 삭제할 수 없습니다. 업무권한사용자관리에서 먼저 빼 주세요.`, bad: true });
       return;
     }
+    const agreed = await confirm({
+      title: "권한 묶음을 삭제할까요?", details: [`삭제 대상: ${role.h_role_nm}`],
+      warning: "삭제하면 되돌릴 수 없습니다.", okText: "삭제", danger: true,
+    });
+    if (!agreed) return;
     run(async () => {
       await api(`/hrm/perm/roles/${role.h_role_idx}`, { method: "DELETE" });
       setDraft(role.h_role_idx, undefined);
@@ -72,7 +89,24 @@ export default function PermRolesPage() {
     });
   }
 
-  function save(role: Role) {
+  // 확인 창에 보여줄 바뀌는 권한. 예: "재무: 등록권한 추가, 삭제권한 해제"
+  function changes(before: Perms, after: Perms): string[] {
+    return AREAS.flatMap(([area, areaName]) => {
+      const list = OPS.flatMap(([op, opName]) => {
+        const had = !!before[area]?.includes(op);
+        const has = !!after[area]?.includes(op);
+        return had === has ? [] : [`${opName} ${has ? "추가" : "해제"}`];
+      });
+      return list.length ? [`${areaName}: ${list.join(", ")}`] : [];
+    });
+  }
+
+  async function save(role: Role) {
+    const agreed = await confirm({
+      title: `"${role.h_role_nm}" 묶음의 권한을 저장할까요?`, details: changes(role.perms, drafts[role.h_role_idx]!),
+      warning: role.user_count ? `이 묶음을 가진 사용자 ${role.user_count}명에게 바로 적용됩니다.` : undefined, okText: "저장",
+    });
+    if (!agreed) return;
     run(async () => {
       await api(`/hrm/perm/roles/${role.h_role_idx}/perms`, { method: "PUT", body: JSON.stringify({ perms: drafts[role.h_role_idx] }) });
       setDraft(role.h_role_idx, undefined);
@@ -88,6 +122,7 @@ export default function PermRolesPage() {
     <PageShell
       menus={menus} allowed={funcs !== undefined} error={error}
       title="업무권한관리" note="권한 묶음을 고르고, 그 묶음이 할 수 있는 작업을 체크한 뒤 저장합니다."
+      module="HRM"
       context={"업무권한관리" + (current ? ` · ${current.h_role_nm} 묶음` : "")}
     >
       <section className="panel">
@@ -102,7 +137,7 @@ export default function PermRolesPage() {
         </div>
       </section>
 
-      {!current ? <p className={message.bad ? "msg bad" : "msg"} role="status">{message.text || "아직 권한 묶음이 없어요. + 새 묶음을 눌러 만들어 주세요."}</p> : (
+      {!current ? <StatusMessage message={{ ...message, text: message.text || "아직 권한 묶음이 없어요. + 새 묶음을 눌러 만들어 주세요." }} /> : (
         <section className="panel">
           <header>
             {/* key: 묶음이나 이름이 바뀌면 입력칸을 새로 만들어 defaultValue 를 다시 넣는다 */}
@@ -110,7 +145,8 @@ export default function PermRolesPage() {
               key={`${current.h_role_idx}:${current.h_role_nm}`} type="text" className="role-name" maxLength={50}
               aria-label="묶음 이름" defaultValue={current.h_role_nm} disabled={!canUpdate}
               onBlur={(e) => rename(current, e.currentTarget)}
-              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+              // preventDefault: 막지 않으면 같은 Enter 가 확인 창의 취소 버튼까지 눌러 창이 바로 닫힌다
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}
             />
             <span className="actions">
               <button type="button" className="danger" disabled={busy || !canUpdate} onClick={() => remove(current)}>삭제</button>
@@ -123,9 +159,10 @@ export default function PermRolesPage() {
             onChange={(next) => { setDraft(current.h_role_idx, next); setMessage({ text: samePerms(next, current.perms) ? "" : "저장하지 않은 변경이 있습니다." }); }}
           />
           <p className="hint">등록·변경·삭제·처리권한을 켜면 조회권한도 함께 켜지고, 조회권한을 끄면 모두 꺼집니다.</p>
-          {message.text && <p className={message.bad ? "msg bad" : "msg"} role="status">{message.text}</p>}
+          <StatusMessage message={message} />
         </section>
       )}
+      {dialog}
     </PageShell>
   );
 }

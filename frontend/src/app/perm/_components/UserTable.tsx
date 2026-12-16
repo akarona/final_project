@@ -1,6 +1,6 @@
 // 체크할 수 있는 사용자 표. "추가한 사용자"와 "추가해야 할 사용자"가 같이 쓴다
 import { User } from "@/lib/api";
-import { deptName, positionName } from "@/lib/org";
+import { deptName, positionName, RETIRED } from "@/lib/org";
 
 type Props = {
   users: User[];
@@ -56,7 +56,7 @@ export default function UserTable({ users, emptyText, checked, onChange, myIdx, 
                   />
                 </td>
                 <td>{u.h_user_id}</td>
-                <td>{u.h_user_nm}{mine && " (본인)"}{u.h_user_stat === "퇴직" && " (퇴직)"}</td>
+                <td>{u.h_user_nm}{mine && " (본인)"}{u.h_user_stat === RETIRED && " (퇴직)"}</td>
                 <td>{deptName(u.h_dept_cd) ?? "-"}</td>
                 <td>{positionName(u.h_user_lead_yn)}</td>
                 {roleName && <td>{roleName(u)}</td>}

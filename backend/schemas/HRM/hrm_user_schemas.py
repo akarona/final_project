@@ -1,5 +1,6 @@
 # 직원(hrm_user) API 요청/응답 형식. 필드 이름은 models/HRM/hrm_user_models.py 의 User 와 같다.
 
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
@@ -62,8 +63,10 @@ class UserBase(BaseModel):
 class UserOut(UserBase):
     h_user_stat: str | None = None
     h_role_idx: int | None = None
-    h_regi_dt: str | None = None
-    h_regi_id: str | None = None
+    h_user_regi_dt: datetime | None = None
+    h_user_regi_id: str | None = None
+    h_user_updt_dt: datetime | None = None
+    h_user_updt_id: str | None = None
 
 
 class LoginRequest(BaseModel):
