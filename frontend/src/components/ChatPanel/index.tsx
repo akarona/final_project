@@ -2,13 +2,16 @@
 
 // 오른쪽 챗봇 영역 (시안: ERP_PERM_screen.html). 모든 모듈 화면이 같이 쓴다. AI 는 아직 연결 전
 import { FormEvent, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { api, ChatAnswer, ModuleCd } from "@/lib/api";
+import { explainError } from "@/lib/session";
 import styles from "./ChatPanel.module.css";
 
 type Turn = { q: string; a: string };
 
 // module: 화면이 속한 모듈, context: 지금 보고 있는 화면 설명
 export default function ChatPanel({ module, context }: { module: ModuleCd; context: string }) {
+  const router = useRouter();
   const [open, setOpen] = useState(true);                      // 챗봇 영역이 열려 있는지
   const [text, setText] = useState("");                        // 입력칸에 쓰고 있는 글
   const [turns, setTurns] = useState<Turn[]>([]);              // 지금까지의 질문과 답변 (새로고침하면 사라진다)
@@ -32,7 +35,7 @@ export default function ChatPanel({ module, context }: { module: ModuleCd; conte
       const res = await api<ChatAnswer>("/chatbot/ask", { method: "POST", body: JSON.stringify({ module, question: q }) });
       a = `${res.answer} (이 화면에서 조회 가능: ${res.tools.join(", ")})`;
     } catch (err) {
-      a = err instanceof Error ? err.message : "요청에 실패했어요.";
+      a = await explainError(err, router);      // 로그인이 풀렸으면(401) 로그인 화면으로 보낸다
     }
     // 방금 추가한 마지막 질문의 답을 채운다
     setTurns((list) => list.map((t, i) => (i === list.length - 1 ? { q: t.q, a } : t)));

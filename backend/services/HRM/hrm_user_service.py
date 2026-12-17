@@ -140,15 +140,11 @@ class UserService:
             raise HTTPException(status_code=403, detail="로그인할 수 없는 계정이에요.")
         return user
 
-    @staticmethod
-    def session_payload(user: User) -> dict:
-        return {"idx": user.h_user_idx}
-
-    # 세션 토큰 payload → 직원. 없거나 퇴직이면 None
-    async def user_from_session(self, payload: dict | None) -> User | None:
-        if not payload or not isinstance(payload.get("idx"), int):
+    # 세션의 직원 번호 → 직원. 세션이 없거나, 직원이 없거나, 퇴직이면 None
+    async def user_from_session(self, h_user_idx: int | None) -> User | None:
+        if h_user_idx is None:
             return None
-        user = await self.db.get(User, payload["idx"])
+        user = await self.db.get(User, h_user_idx)
         if user is None or user.h_user_stat == RETIRED:
             return None
         return user

@@ -22,6 +22,13 @@ SYSTEM_RULES = """너는 GenERP 의 업무 도우미다.
 - 조회만 할 수 있다. 등록, 변경, 삭제를 했다고 말하지 않는다."""
 
 audit_log = logging.getLogger("generp.ai")
+# 로깅 설정이 따로 없으면 INFO 기록은 버려지므로 여기서 켠다 (서버 콘솔에 출력, 파일에는 남기지 않는다)
+audit_log.setLevel(logging.INFO)
+if not audit_log.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(asctime)s %(name)s %(message)s"))
+    audit_log.addHandler(_handler)
+    audit_log.propagate = False      # 나중에 전체 로깅을 설정해도 두 번 찍히지 않게
 
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")            # 줄바꿈과 탭은 남긴다
 _HIDE = re.compile(r"\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}"        # 비밀번호 해시
@@ -48,7 +55,6 @@ def check_question(user: User, text: str) -> str:
 # 화면에 보내기 전에 호출한다. 비밀값을 가리고 길이를 제한한다
 def clean_answer(text: str) -> str:
     text = _HIDE.sub("[가림]", text)
-    for secret in (settings.db_pwd, settings.session_secret):
-        if len(secret) >= 8:        # 너무 짧은 값은 평범한 글자까지 가리게 된다
-            text = text.replace(secret, "[가림]")
+    if len(settings.db_pwd) >= 8:    # 너무 짧은 값은 평범한 글자까지 가리게 된다
+        text = text.replace(settings.db_pwd, "[가림]")
     return text[:MAX_ANSWER]
