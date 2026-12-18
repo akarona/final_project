@@ -31,6 +31,12 @@
 .account dt { color: #8b95a1; }
 .account dd { margin: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 
+/* 로그아웃: 계정 카드 안의 보조 버튼. 평소엔 흰 바탕에 회색 글자, 올리면 빨간색으로 바뀌어 나가는 동작임을 알린다 */
+.side .logout { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 40px; margin-top: 12px; padding: 0 12px; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; color: #4e5968; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.side .logout:hover:not(:disabled) { background: #fff0f0; border-color: #ffd6d6; color: #e03131; }
+.side .logout:focus-visible { outline: 2px solid #1b64da; outline-offset: 2px; }
+.side .logout:disabled { opacity: .6; cursor: default; }
+
 /* 접힌 상태 */
 .side.mini { width: 68px; }
 .mini .brand { justify-content: center; padding: 0; }
@@ -39,3 +45,5 @@
 .side .iconButton:hover { background: #f2f4f6; }
 .mini .account { margin: 12px 10px; padding: 4px; }
 .mini .who > div:not(.avatar), .mini .account dl { display: none; }
+.mini .logout span { display: none; }
+.side.mini .logout { height: 36px; margin-top: 8px; padding: 0; }

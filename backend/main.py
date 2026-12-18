@@ -37,5 +37,5 @@ app.add_middleware(
 # 라우터 등록 ──────────────────────────────
 app.include_router(auth_router)   # /auth/*      로그인
 app.include_router(user_router)   # /hrm/user  직원 저장/조회/수정/삭제
-app.include_router(perm_router)   # /hrm/perm  메뉴 권한 (묶음/배정/내 메뉴)
+app.include_router(perm_router)   # /hrm/perm  메뉴 권한 (그룹/배정/내 메뉴)
 app.include_router(chatbot_router)  # /chatbot    챗봇 (모든 모듈 공용)

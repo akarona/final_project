@@ -1,4 +1,4 @@
-// 권한 화면 두 개가 같이 쓰는 데이터: 메뉴, 권한 묶음, 직원, 로그인한 나
+// 권한 화면 두 개가 같이 쓰는 데이터: 메뉴, 권한 그룹, 직원, 로그인한 나
 // use 로 시작하는 함수(Hook): 화면의 상태(useState)를 다루는 코드를 화면 파일 밖으로 뺀 것
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -7,7 +7,7 @@ import { findMenu } from "@/lib/menu";
 import { explainError } from "@/lib/session";
 import { Message } from "@/components/StatusMessage";
 
-// 두 화면을 오가도 선택한 묶음이 유지되도록 컴포넌트 밖에 기억해 둔다 (새로고침하면 사라진다)
+// 두 화면을 오가도 선택한 그룹이 유지되도록 컴포넌트 밖에 기억해 둔다 (새로고침하면 사라진다)
 let lastPicked: number | null = null;
 
 // menuCd: 지금 화면의 메뉴 코드. 그 메뉴를 볼 권한이 있을 때만 데이터를 불러온다
@@ -66,7 +66,7 @@ export function usePermData(menuCd: number) {
     }
   }
 
-  // 고른 묶음이 없거나 삭제됐으면 첫 번째 묶음
+  // 고른 그룹이 없거나 삭제됐으면 첫 번째 그룹
   const current: Role | undefined = roles.find((r) => r.h_role_idx === picked) ?? roles[0];
   // 이 화면에서 내가 쓸 수 있는 기능. undefined 면 볼 권한이 없다
   const funcs = menus ? findMenu(menus, menuCd)?.funcs : undefined;

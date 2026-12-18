@@ -15,7 +15,7 @@ from services.HRM.hrm_perm_service import PermService, get_perm_service
 from services.HRM.hrm_session import create_session, delete_session, read_session
 from services.HRM.hrm_user_service import UserService, get_user_service
 
-# APIRouter: 관련 API 묶음. prefix 때문에 아래 주소는 모두 /auth 로 시작한다
+# APIRouter: 관련 API 그룹. prefix 때문에 아래 주소는 모두 /auth 로 시작한다
 auth_router = APIRouter(prefix="/auth", tags=["로그인"])
 
 SESSION_COOKIE = "dash-session"   # 프론트 proxy.ts 와 같은 이름

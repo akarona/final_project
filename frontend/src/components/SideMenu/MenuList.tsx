@@ -10,6 +10,7 @@ const LINKS: Record<number, string> = {
   [MENU.USER_ADD]: "/users/new",
   [MENU.PERM_ROLES]: "/perm",
   [MENU.PERM_USERS]: "/perm/users",
+  [MENU.PERM_LOG]: "/perm/log",
 };
 
 type Props = {

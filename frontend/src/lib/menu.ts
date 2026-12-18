@@ -6,6 +6,7 @@ export const MENU = {
   USER_ADD: 4002,      // 사용자추가
   PERM_ROLES: 9001,    // 업무권한관리
   PERM_USERS: 9002,    // 업무권한사용자관리
+  PERM_LOG: 9003,      // 권한 변경 이력
 } as const;
 
 // 트리 어딘가에서 해당 메뉴를 찾는다. 없으면(권한이 없으면) undefined

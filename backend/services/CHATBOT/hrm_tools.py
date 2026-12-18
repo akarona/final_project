@@ -35,7 +35,7 @@ HRM_TOOLS: dict[str, Tool] = {
         description="재직 중인 직원을 이름으로 찾는다. 부서코드(10 영업, 20 구매, 30 재무, 40 관리, 90 전산)와 팀장 여부를 준다.",
         input_model=SearchInput, need=None, run=_search_users),
     "list_roles": Tool(
-        label="권한 묶음 목록",
-        description="권한 묶음 목록과 각 묶음의 권한, 인원을 조회한다.",
+        label="권한 그룹 목록",
+        description="권한 그룹 목록과 각 그룹의 권한, 인원을 조회한다.",
         input_model=NoInput, need=(PERM_USERS, "VIEW"), run=_list_roles),
 }

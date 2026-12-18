@@ -53,7 +53,7 @@ export type MenuNode = {
 // 권한: { 업무코드: [작업 이름] }. 예: { 3: ["VIEW", "CREATE"] }
 export type Perms = Record<number, string[]>;
 
-// 권한 묶음 하나 (GET /hrm/perm/roles)
+// 권한 그룹 하나 (GET /hrm/perm/roles)
 export type Role = {
   h_role_idx: number;
   h_role_nm: string;
@@ -61,7 +61,7 @@ export type Role = {
   user_count: number;
 };
 
-// 직원 한 명 (GET /hrm/user). h_role_idx 는 배정된 권한 묶음 번호 (없으면 null)
+// 직원 한 명 (GET /hrm/user). h_role_idx 는 배정된 권한 그룹 번호 (없으면 null)
 export type User = {
   h_user_idx: number;
   h_user_id: string;
@@ -75,4 +75,18 @@ export type User = {
   h_user_regi_id: string | null;
   h_user_updt_dt: string | null;
   h_user_updt_id: string | null;
+};
+
+// 권한 변경 이력 한 줄 (GET /hrm/perm/log)
+export type PermLog = {
+  h_log_idx: number;
+  h_log_type: string;               // ROLE_CREATE / ROLE_RENAME / ROLE_PERMS / ROLE_DELETE / USER_ADD / USER_REMOVE / MANUAL
+  h_role_idx: number | null;
+  h_role_nm: string | null;
+  h_target_id: string | null;       // 직원 추가/삭제일 때 대상 직원
+  h_target_nm: string | null;
+  h_before: string | null;
+  h_after: string | null;
+  h_log_regi_dt: string;
+  h_log_regi_id: string | null;     // 바꾼 직원
 };
