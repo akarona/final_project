@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { api, MenuNode, PermLog, Role, User } from "@/lib/api";
 import { findMenu, MENU } from "@/lib/menu";
 import { explainError } from "@/lib/session";
+import { plain, shortDateTime } from "@/lib/text";
 import PageShell from "@/components/PageShell";
 import StatusMessage, { Message } from "@/components/StatusMessage";
 import { useConfirm } from "@/components/ConfirmDialog";
@@ -19,9 +20,6 @@ const TYPES: Record<string, string> = {
 };
 
 const EMPTY_FORM = { h_role_nm: "", h_target_id: "", h_before: "", h_after: "" };
-
-// 검색용: 공백을 없애고 소문자로
-const plain = (text: string) => text.replace(/\s/g, "").toLowerCase();
 
 export default function PermLogPage() {
   const router = useRouter();
@@ -151,7 +149,7 @@ export default function PermLogPage() {
             <tbody>
               {found.map((l) => (
                 <tr key={l.h_log_idx}>
-                  <td>{l.h_log_regi_dt.replace("T", " ").slice(0, 16)}</td>
+                  <td>{shortDateTime(l.h_log_regi_dt)}</td>
                   <td>{l.h_log_regi_id ?? "-"}</td>
                   <td>{TYPES[l.h_log_type] ?? l.h_log_type}</td>
                   <td>{l.h_role_nm ?? "-"}</td>

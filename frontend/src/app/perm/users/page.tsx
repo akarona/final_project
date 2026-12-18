@@ -8,6 +8,7 @@ import { deptName, positionName, RETIRED } from "@/lib/org";
 import { usePermData } from "../usePermData";
 import { AREAS } from "../constants";
 import { MENU } from "@/lib/menu";
+import { plain } from "@/lib/text";
 import PageShell from "@/components/PageShell";
 import StatusMessage from "@/components/StatusMessage";
 import { useConfirm } from "@/components/ConfirmDialog";
@@ -18,9 +19,6 @@ function areasOf(role: Role): string {
   const names = AREAS.filter(([area]) => role.perms[area]?.includes("VIEW")).map(([, name]) => name);
   return names.join(", ") || "없음";
 }
-
-// 검색용: 공백을 없애고 소문자로
-const plain = (text: string) => text.replace(/\s/g, "").toLowerCase();
 
 export default function PermUsersPage() {
   const { menus, funcs, roles, users, me, current, pick, run, busy, message, error } = usePermData(MENU.PERM_USERS);
