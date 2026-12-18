@@ -10,6 +10,13 @@ export function deptName(code: number | null): string | undefined {
   return DEPTS.find(([cd]) => cd === code)?.[1];
 }
 
+// [계정유형 코드, 이름]. 로그인 화면의 구분과 같은 값 (백엔드 UserType 과 같다)
+export const USER_TYPES = [["EMPLOYEE", "직원"], ["PARTNER", "협력사"], ["CUSTOMER", "고객사"]] as const;
+
+export function userTypeName(code: string): string {
+  return USER_TYPES.find(([cd]) => cd === code)?.[1] ?? code;
+}
+
 // 퇴직한 직원의 h_user_stat 값 (백엔드 hrm_user_service.py 의 RETIRED 와 같다)
 export const RETIRED = "퇴직";
 
