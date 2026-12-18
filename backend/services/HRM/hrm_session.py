@@ -4,18 +4,20 @@
 import secrets
 import time
 
-# {세션 ID: (직원 번호, 만료시각)}
-_sessions: dict[str, tuple[int, float]] = {}
+# {세션 ID: (직원 번호, 만료시각, 로그인 구분)}  로그인 구분: EMPLOYEE(직원) / PARTNER(협력사) / CUSTOMER(고객사)
+_sessions: dict[str, tuple[int, float, str]] = {}
+
+DEFAULT_LOGIN_TYPE = "EMPLOYEE"
 
 
 # 새 세션을 만들고 ID 를 돌려준다
-def create_session(h_user_idx: int, ttl_seconds: int) -> str:
+def create_session(h_user_idx: int, ttl_seconds: int, login_type: str = DEFAULT_LOGIN_TYPE) -> str:
     now = time.time()
     # 만료된 채로 남은 세션이 계속 쌓이지 않게 로그인할 때 비운다
-    for sid in [sid for sid, (_, expires) in _sessions.items() if expires <= now]:
+    for sid in [sid for sid, (_, expires, _t) in _sessions.items() if expires <= now]:
         del _sessions[sid]
     sid = secrets.token_urlsafe(32)      # 추측할 수 없는 값
-    _sessions[sid] = (h_user_idx, now + ttl_seconds)
+    _sessions[sid] = (h_user_idx, now + ttl_seconds, login_type)
     return sid
 
 
@@ -25,6 +27,14 @@ def read_session(sid: str | None) -> int | None:
     if found is None or found[1] <= time.time():
         return None
     return found[0]
+
+
+# 살아 있는 세션이면 로그인 구분, 아니면 None
+def read_login_type(sid: str | None) -> str | None:
+    found = _sessions.get(sid) if sid else None
+    if found is None or found[1] <= time.time():
+        return None
+    return found[2]
 
 
 def delete_session(sid: str | None) -> None:

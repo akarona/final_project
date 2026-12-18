@@ -41,6 +41,8 @@ class User(Base):
     # ForeignKey: hrm_role 에 있는 번호만 넣을 수 있다
     h_role_idx: Mapped[int | None] = mapped_column(ForeignKey("hrm_role.h_role_idx"), nullable=True)
     h_user_lead_yn: Mapped[str] = mapped_column(String(1), default="N", server_default="N")
+    # 계정 유형: EMPLOYEE 직원 / PARTNER 협력사 / CUSTOMER 고객사. 로그인할 때 고른 구분과 같아야 로그인된다
+    h_user_type: Mapped[str] = mapped_column(String(10), default="EMPLOYEE", server_default="EMPLOYEE")
 
 
 # 권한 그룹. 직원 한 명에 그룹 하나. 이름은 겹칠 수 없다

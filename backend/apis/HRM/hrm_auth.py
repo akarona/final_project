@@ -12,7 +12,7 @@ from schemas.HRM.hrm_user_schemas import LoginRequest, UserMe
 from services.HRM.hrm_comm_service import CHIEF_DEPT, is_chief
 from services.HRM.hrm_login_guard import check_login_attempt, login_succeeded  # , is_local_request
 from services.HRM.hrm_perm_service import PermService, get_perm_service
-from services.HRM.hrm_session import create_session, delete_session, read_session
+from services.HRM.hrm_session import create_session, delete_session, read_login_type, read_session
 from services.HRM.hrm_user_service import UserService, get_user_service
 
 # APIRouter: 관련 API 그룹. prefix 때문에 아래 주소는 모두 /auth 로 시작한다
@@ -92,7 +92,7 @@ async def login(
     login_succeeded(payload.h_user_id)
     ttl = REMEMBER_TTL if payload.remember else SESSION_TTL
     delete_session(request.cookies.get(SESSION_COOKIE))      # 다시 로그인하면 이전 세션은 버린다
-    sid = create_session(user.h_user_idx, ttl)
+    sid = create_session(user.h_user_idx, ttl, payload.login_type)
     _set_session_cookie(request, response, sid, ttl if payload.remember else None)
 
 
@@ -104,6 +104,7 @@ async def logout(request: Request, response: Response):
 
 # 로그인한 직원 정보
 @auth_router.get("/me", response_model=UserMe)
-async def me(user: User = Depends(get_current_user)):
-    # DB 객체에서 같은 이름의 항목을 옮겨 담고, is_admin 만 계산해서 채운다
-    return UserMe.model_validate(user).model_copy(update={"is_admin": is_chief(user)})
+async def me(request: Request, user: User = Depends(get_current_user)):
+    # DB 객체에서 같은 이름의 항목을 옮겨 담고, is_admin·login_type 만 채운다 (SKIP_LOGIN 처럼 세션이 없으면 직원)
+    login_type = read_login_type(request.cookies.get(SESSION_COOKIE)) or "EMPLOYEE"
+    return UserMe.model_validate(user).model_copy(update={"is_admin": is_chief(user), "login_type": login_type})
