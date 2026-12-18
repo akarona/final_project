@@ -27,6 +27,9 @@ export async function api<T = void>(path: string, init: RequestInit = {}): Promi
 }
 
 // 백엔드가 돌려주는 데이터의 모양 (백엔드 스키마와 맞춰야 한다)
+// 로그인 구분 (직원 / 협력사 / 고객사)
+export type LoginType = "EMPLOYEE" | "PARTNER" | "CUSTOMER";
+
 // 로그인한 직원 본인 (GET /auth/me)
 export type Me = {
   h_user_idx: number;
@@ -36,6 +39,7 @@ export type Me = {
   h_dept_cd: number | null;
   h_user_lead_yn: string;
   is_admin: boolean;
+  login_type: LoginType;
 };
 
 // 챗봇 (POST /chatbot/ask). module 은 질문한 화면이 속한 모듈

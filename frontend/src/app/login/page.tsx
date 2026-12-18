@@ -25,6 +25,7 @@ export default function LoginPage() {
           h_user_id: f.get("id"),
           password: f.get("pw"),
           remember: f.get("remember") === "on",
+          login_type: f.get("login_type"),
         }),
       });
       // 성공하면 대시보드로 이동 (replace: 뒤로가기로 로그인 화면에 안 돌아옴)
@@ -40,6 +41,13 @@ export default function LoginPage() {
   return (
     <form className="card" onSubmit={onSubmit}>
       <h1>GenERP 로그인</h1>
+      <label>로그인 구분
+        <select name="login_type" defaultValue="EMPLOYEE">
+          <option value="EMPLOYEE">직원</option>
+          <option value="PARTNER">협력사</option>
+          <option value="CUSTOMER">고객사</option>
+        </select>
+      </label>
       <label>아이디<input type="text" name="id" required autoFocus /></label>
       <label>비밀번호<input type="password" name="pw" required /></label>
       <label><input type="checkbox" name="remember" /> 로그인 유지</label>

@@ -145,6 +145,9 @@ class UserService:
             raise HTTPException(status_code=401, detail="아이디 또는 비밀번호가 올바르지 않아요.")
         if user.h_user_stat == RETIRED:
             raise HTTPException(status_code=403, detail="로그인할 수 없는 계정이에요.")
+        # 비밀번호가 맞은 뒤에 비교한다. 비밀번호를 모르면 계정이 어느 유형인지 알 수 없다
+        if user.h_user_type != payload.login_type:
+            raise HTTPException(status_code=403, detail="선택한 로그인 구분과 계정 유형이 달라요.")
         return user
 
     # 세션의 직원 번호 → 직원. 세션이 없거나, 직원이 없거나, 퇴직이면 None
