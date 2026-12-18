@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import PageShell from "@/components/PageShell";
 import { api, MenuNode, User } from "@/lib/api";
 import { findMenu, MENU } from "@/lib/menu";
-import { deptName, DEPTS, positionName } from "@/lib/org";
+import { deptName, DEPTS, positionName, USER_TYPES, userTypeName } from "@/lib/org";
 import { explainError } from "@/lib/session";
 import StatusMessage, { Message } from "@/components/StatusMessage";
 import UserList from "./_components/UserList";
@@ -56,7 +56,7 @@ export default function UserAddPage() {
     // 비밀번호는 확인 창에 보여주지 않는다
     const agreed = await confirm({
       title: "사용자를 등록할까요?",
-      details: [`아이디: ${id}`, `이름: ${name}`, `부서: ${deptName(Number(value("dept")))}`, `직책: ${positionName(data.get("lead") ? "Y" : "N")}`],
+      details: [`아이디: ${id}`, `이름: ${name}`, `부서: ${deptName(Number(value("dept")))}`, `직책: ${positionName(data.get("lead") ? "Y" : "N")}`, `계정 유형: ${userTypeName(value("type"))}`],
       okText: "등록",
     });
     if (!agreed) return;
@@ -71,6 +71,7 @@ export default function UserAddPage() {
           password: value("password"),
           h_dept_cd: Number(value("dept")),
           h_user_lead_yn: data.get("lead") ? "Y" : "N",
+          h_user_type: value("type"),
         }),
       });
       form.reset();                            // 이어서 다음 사람을 입력할 수 있게 비운다
@@ -101,6 +102,11 @@ export default function UserAddPage() {
           <label>부서
             <select name="dept" defaultValue={DEPTS[0][0]}>
               {DEPTS.map(([cd, name]) => <option key={cd} value={cd}>{name}</option>)}
+            </select>
+          </label>
+          <label>계정 유형
+            <select name="type" defaultValue="EMPLOYEE">
+              {USER_TYPES.map(([cd, label]) => <option key={cd} value={cd}>{label}</option>)}
             </select>
           </label>
           <label>비밀번호<input type="password" name="password" autoComplete="new-password" placeholder="4자 이상" /></label>

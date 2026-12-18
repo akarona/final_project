@@ -72,6 +72,7 @@ export type User = {
   h_user_nm: string;
   h_user_divi: string | null;
   h_user_stat: string | null;
+  h_user_type: LoginType;
   h_dept_cd: number | null;
   h_user_lead_yn: string;
   h_role_idx: number | null;

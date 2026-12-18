@@ -9,6 +9,8 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 # Literal: 적힌 값 중 하나만 허용
 Dept = Literal[10, 20, 30, 40, 90]
 Lead = Literal["Y", "N"]
+# 계정 유형: EMPLOYEE 직원 / PARTNER 협력사 / CUSTOMER 고객사
+UserType = Literal["EMPLOYEE", "PARTNER", "CUSTOMER"]
 
 
 # bcrypt 는 비밀번호를 72바이트까지만 쓴다 (한글은 글자당 3바이트)
@@ -31,6 +33,7 @@ class UserCreate(BaseModel):
     password: Password                                      # 평문 비밀번호 (저장할 때 해시로 바꿈)
     h_dept_cd: Dept                                         # 부서 코드 (필수)
     h_user_lead_yn: Lead = "N"                              # 팀장급 여부
+    h_user_type: UserType = "EMPLOYEE"                      # 계정 유형 (로그인 구분과 맞아야 로그인됨)
     h_user_divi: str | None = Field(default=None, max_length=100)  # 표시용 구분/직책
     h_user_stat: str | None = Field(default="재직", max_length=50)  # 상태
 
@@ -42,6 +45,7 @@ class UserUpdate(BaseModel):
     password: Password | None = None
     h_dept_cd: Dept | None = None
     h_user_lead_yn: Lead | None = None
+    h_user_type: UserType | None = None
     h_user_divi: str | None = Field(default=None, max_length=100)
     h_user_stat: str | None = Field(default=None, max_length=50)
 
@@ -62,6 +66,7 @@ class UserBase(BaseModel):
 # 직원 응답
 class UserOut(UserBase):
     h_user_stat: str | None = None
+    h_user_type: str = "EMPLOYEE"
     h_role_idx: int | None = None
     h_user_regi_dt: datetime | None = None
     h_user_regi_id: str | None = None
