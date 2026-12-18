@@ -1,0 +1,32 @@
+# 로그인 세션을 서버 메모리에 보관한다. 쿠키에는 뜻 없는 세션 ID 만 담는다
+# 서버를 다시 켜면 모두 로그아웃되고, 서버를 여러 개 띄우면 세션이 공유되지 않는다 (workers 1개로 실행)
+
+import secrets
+import time
+
+# {세션 ID: (직원 번호, 만료시각)}
+_sessions: dict[str, tuple[int, float]] = {}
+
+
+# 새 세션을 만들고 ID 를 돌려준다
+def create_session(h_user_idx: int, ttl_seconds: int) -> str:
+    now = time.time()
+    # 만료된 채로 남은 세션이 계속 쌓이지 않게 로그인할 때 비운다
+    for sid in [sid for sid, (_, expires) in _sessions.items() if expires <= now]:
+        del _sessions[sid]
+    sid = secrets.token_urlsafe(32)      # 추측할 수 없는 값
+    _sessions[sid] = (h_user_idx, now + ttl_seconds)
+    return sid
+
+
+# 살아 있는 세션이면 직원 번호, 아니면 None
+def read_session(sid: str | None) -> int | None:
+    found = _sessions.get(sid) if sid else None
+    if found is None or found[1] <= time.time():
+        return None
+    return found[0]
+
+
+def delete_session(sid: str | None) -> None:
+    if sid:
+        _sessions.pop(sid, None)

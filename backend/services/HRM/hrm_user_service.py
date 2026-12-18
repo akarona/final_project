@@ -8,9 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.database import get_db
-from models.HRM.hrm_user_models import User
+from models.HRM.hrm_user_models import PermLog, Role, User
 from schemas.HRM.hrm_user_schemas import LoginRequest, UserCreate, UserUpdate
-from services.HRM.hrm_comm_service import commit_or_409
+from services.HRM.hrm_comm_service import INVALID_REQUEST, NO_ROLE, commit_or_409
 
 RETIRED = "퇴직"   # 이 상태의 직원은 로그인할 수 없다
 DUPLICATE_ID = "이미 등록된 아이디예요."
@@ -42,7 +42,9 @@ class UserService:
         self.db = db
 
     # ── 조회 ──
-    async def list(self, keyword: str | None = None, divi: str | None = None, stat: str | None = None):
+    async def list_users(
+        self, keyword: str | None = None, divi: str | None = None, stat: str | None = None,
+    ) -> list[User]:
         # select(...): SQL 의 SELECT 문을 파이썬으로 작성. where 로 조건을 이어 붙인다
         stmt = select(User).order_by(User.h_user_idx)
         if keyword:
@@ -54,7 +56,7 @@ class UserService:
             stmt = stmt.where(User.h_user_divi == divi)
         if stat:
             stmt = stmt.where(User.h_user_stat == stat)
-        return (await self.db.scalars(stmt)).all()
+        return list(await self.db.scalars(stmt))
 
     async def get(self, h_user_idx: int) -> User:
         # db.get: 기본키(번호)로 1건 조회. 없으면 None
@@ -74,7 +76,7 @@ class UserService:
         hashed = await asyncio.to_thread(hash_password, payload.password)
         # h_user_dept_cd 는 NOT NULL 이고 항상 h_dept_cd 와 같다
         # **data: dict 의 항목들을 h_user_id=..., h_user_nm=... 처럼 풀어서 넣는다
-        user = User(**data, h_user_dept_cd=payload.h_dept_cd, h_pswd=hashed, h_regi_id=regi_id)
+        user = User(**data, h_user_dept_cd=payload.h_dept_cd, h_pswd=hashed, h_user_regi_id=regi_id)
         # add 는 저장 예약, commit 때 실제 저장, refresh 는 DB 가 채운 값(번호 등) 다시 읽기
         self.db.add(user)
         await commit_or_409(self.db, DUPLICATE_ID)
@@ -82,7 +84,7 @@ class UserService:
         return user
 
     # ── 수정 (보낸 항목만) ──
-    async def update(self, h_user_idx: int, payload: UserUpdate, me_idx: int) -> User:
+    async def update(self, h_user_idx: int, payload: UserUpdate, me_idx: int, updt_id: str) -> User:
         user = await self.get(h_user_idx)
         # exclude_unset: 요청에 실제로 보낸 항목만 담는다
         changes = payload.model_dump(exclude_unset=True)
@@ -92,13 +94,22 @@ class UserService:
         password = changes.pop("password", None)
         self._check_required(changes)
         if "h_dept_cd" in changes and changes["h_dept_cd"] != user.h_dept_cd:
-            user.h_role_idx = None                       # 부서를 옮기면 이전 업무의 묶음은 해제
+            if user.h_role_idx is not None:
+                # 같은 저장(commit)에서 권한 변경 이력도 남긴다
+                role_nm = await self.db.scalar(select(Role.h_role_nm).where(Role.h_role_idx == user.h_role_idx))
+                self.db.add(PermLog(
+                    h_log_type="USER_REMOVE", h_role_idx=user.h_role_idx, h_role_nm=role_nm,
+                    h_target_id=user.h_user_id, h_target_nm=user.h_user_nm,
+                    h_before=role_nm or NO_ROLE, h_after=NO_ROLE, h_log_regi_id=updt_id))
+            user.h_role_idx = None                       # 부서를 옮기면 이전 업무의 그룹은 해제
             user.h_user_dept_cd = changes["h_dept_cd"]   # 두 부서 컬럼은 항상 같은 값
         # setattr(user, "h_user_nm", 값) 은 user.h_user_nm = 값 과 같다
         for key, value in changes.items():
             setattr(user, key, value)
         if password:
             user.h_pswd = await asyncio.to_thread(hash_password, password)
+        if self.db.is_modified(user):     # 실제로 바뀐 값이 있을 때만 수정자를 남긴다
+            user.h_user_updt_id = updt_id
         await commit_or_409(self.db, DUPLICATE_ID)
         await self.db.refresh(user)
         return user
@@ -123,7 +134,7 @@ class UserService:
             raise HTTPException(status_code=400, detail="본인 계정은 삭제할 수 없어요.")
         user = await self.get(h_user_idx)
         await self.db.delete(user)
-        await commit_or_409(self.db, DUPLICATE_ID)
+        await commit_or_409(self.db, INVALID_REQUEST)
 
     # ── 로그인 ──
     async def login(self, payload: LoginRequest) -> User:
@@ -136,15 +147,11 @@ class UserService:
             raise HTTPException(status_code=403, detail="로그인할 수 없는 계정이에요.")
         return user
 
-    @staticmethod
-    def session_payload(user: User) -> dict:
-        return {"idx": user.h_user_idx}
-
-    # 세션 토큰 payload → 직원. 없거나 퇴직이면 None
-    async def user_from_session(self, payload: dict | None) -> User | None:
-        if not payload or not isinstance(payload.get("idx"), int):
+    # 세션의 직원 번호 → 직원. 세션이 없거나, 직원이 없거나, 퇴직이면 None
+    async def user_from_session(self, h_user_idx: int | None) -> User | None:
+        if h_user_idx is None:
             return None
-        user = await self.db.get(User, payload["idx"])
+        user = await self.db.get(User, h_user_idx)
         if user is None or user.h_user_stat == RETIRED:
             return None
         return user

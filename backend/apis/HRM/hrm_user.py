@@ -19,7 +19,7 @@ async def list_users(
     keyword: str | None = None, divi: str | None = None, stat: str | None = None,
     service: UserService = Depends(get_user_service),
 ):
-    return await service.list(keyword, divi, stat)
+    return await service.list_users(keyword, divi, stat)
 
 
 # 직원 1명 조회
@@ -29,7 +29,7 @@ async def get_user(h_user_idx: int, service: UserService = Depends(get_user_serv
     return await service.get(h_user_idx)
 
 
-# 직원 저장(등록): 등록자(h_regi_id)는 로그인한 직원으로 기록
+# 직원 저장(등록): 등록자(h_user_regi_id)는 로그인한 직원으로 기록
 @user_router.post("", response_model=UserOut, status_code=201)
 async def create_user(
     payload: UserCreate, me: User = Depends(require_admin),
@@ -44,7 +44,7 @@ async def update_user(
     h_user_idx: int, payload: UserUpdate, me: User = Depends(require_admin),
     service: UserService = Depends(get_user_service),
 ):
-    return await service.update(h_user_idx, payload, me.h_user_idx)
+    return await service.update(h_user_idx, payload, me.h_user_idx, updt_id=me.h_user_id)
 
 
 # 직원 삭제 (본인 계정은 삭제 불가)

@@ -1,6 +1,6 @@
 // 체크할 수 있는 사용자 표. "추가한 사용자"와 "추가해야 할 사용자"가 같이 쓴다
 import { User } from "@/lib/api";
-import { deptName, positionName } from "@/lib/org";
+import { deptName, positionName, RETIRED } from "@/lib/org";
 
 type Props = {
   users: User[];
@@ -9,7 +9,7 @@ type Props = {
   onChange: (next: Set<number>) => void;
   myIdx: number | undefined;                  // 로그인한 나 (내 권한은 바꿀 수 없다)
   disabled: boolean;                          // 보기만 가능한 경우
-  roleName?: (u: User) => string;             // 주면 "현재 묶음" 칸을 보여준다
+  roleName?: (u: User) => string;             // 주면 "현재 그룹" 칸을 보여준다
 };
 
 export default function UserTable({ users, emptyText, checked, onChange, myIdx, disabled, roleName }: Props) {
@@ -39,7 +39,7 @@ export default function UserTable({ users, emptyText, checked, onChange, myIdx, 
               />
             </th>
             <th>아이디</th><th>이름</th><th>부서</th><th>직책</th>
-            {roleName && <th>현재 묶음</th>}
+            {roleName && <th>현재 그룹</th>}
           </tr>
         </thead>
         <tbody>
@@ -56,7 +56,7 @@ export default function UserTable({ users, emptyText, checked, onChange, myIdx, 
                   />
                 </td>
                 <td>{u.h_user_id}</td>
-                <td>{u.h_user_nm}{mine && " (본인)"}{u.h_user_stat === "퇴직" && " (퇴직)"}</td>
+                <td>{u.h_user_nm}{mine && " (본인)"}{u.h_user_stat === RETIRED && " (퇴직)"}</td>
                 <td>{deptName(u.h_dept_cd) ?? "-"}</td>
                 <td>{positionName(u.h_user_lead_yn)}</td>
                 {roleName && <td>{roleName(u)}</td>}

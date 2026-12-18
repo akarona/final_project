@@ -53,7 +53,7 @@ export default function DashboardPage() {
           </tbody>
         </table>
       </div>
-      <ChatPanel context="직원 목록" />
+      <ChatPanel module="HRM" context="직원 목록" />
     </div>
   );
 }

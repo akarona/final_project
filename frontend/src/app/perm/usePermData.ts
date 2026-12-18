@@ -1,15 +1,14 @@
-// 권한 화면 두 개가 같이 쓰는 데이터: 메뉴, 권한 묶음, 직원, 로그인한 나
+// 권한 화면 두 개가 같이 쓰는 데이터: 메뉴, 권한 그룹, 직원, 로그인한 나
 // use 로 시작하는 함수(Hook): 화면의 상태(useState)를 다루는 코드를 화면 파일 밖으로 뺀 것
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, ApiError, Me, MenuNode, Role, User } from "@/lib/api";
+import { api, Me, MenuNode, Role, User } from "@/lib/api";
 import { findMenu } from "@/lib/menu";
-import { leaveExpiredSession } from "@/lib/session";
+import { explainError } from "@/lib/session";
+import { Message } from "@/components/StatusMessage";
 
-// 두 화면을 오가도 선택한 묶음이 유지되도록 컴포넌트 밖에 기억해 둔다 (새로고침하면 사라진다)
+// 두 화면을 오가도 선택한 그룹이 유지되도록 컴포넌트 밖에 기억해 둔다 (새로고침하면 사라진다)
 let lastPicked: number | null = null;
-
-export type Message = { text: string; bad?: boolean };
 
 // menuCd: 지금 화면의 메뉴 코드. 그 메뉴를 볼 권한이 있을 때만 데이터를 불러온다
 export function usePermData(menuCd: number) {
@@ -22,12 +21,6 @@ export function usePermData(menuCd: number) {
   const [message, setMessage] = useState<Message>({ text: "" });
   const [busy, setBusy] = useState(false);                       // 저장 중에는 버튼을 막는다
   const [error, setError] = useState("");
-
-  // 오류 처리: 로그인이 풀렸으면(401) 로그인 화면으로, 아니면 문구를 돌려준다
-  const explain = useCallback(async (e: unknown) => {
-    if (e instanceof ApiError && e.status === 401) await leaveExpiredSession(router);
-    return e instanceof ApiError ? e.message : "서버에 연결할 수 없어요.";
-  }, [router]);
 
   // useCallback: 화면을 다시 그려도 같은 함수를 계속 쓴다 (아래 useEffect 가 반복 실행되지 않게)
   const load = useCallback(async () => {
@@ -44,9 +37,9 @@ export function usePermData(menuCd: number) {
       }
       setMenus(menu);
     } catch (e) {
-      setError(await explain(e));
+      setError(await explainError(e, router));
     }
-  }, [menuCd, explain]);
+  }, [menuCd, router]);
 
   // 화면이 처음 나타날 때 한 번 불러온다
   useEffect(() => { load(); }, [load]);
@@ -66,14 +59,14 @@ export function usePermData(menuCd: number) {
       setMessage({ text });
       return true;
     } catch (e) {
-      setMessage({ text: await explain(e), bad: true });
+      setMessage({ text: await explainError(e, router), bad: true });
       return false;
     } finally {
       setBusy(false);
     }
   }
 
-  // 고른 묶음이 없거나 삭제됐으면 첫 번째 묶음
+  // 고른 그룹이 없거나 삭제됐으면 첫 번째 그룹
   const current: Role | undefined = roles.find((r) => r.h_role_idx === picked) ?? roles[0];
   // 이 화면에서 내가 쓸 수 있는 기능. undefined 면 볼 권한이 없다
   const funcs = menus ? findMenu(menus, menuCd)?.funcs : undefined;
