@@ -141,7 +141,7 @@ export default function PermRolesPage() {
             perms={drafts[current.h_role_idx] ?? current.perms} disabled={busy || !canUpdate}
             onChange={(next) => { setDraft(current.h_role_idx, next); setMessage({ text: samePerms(next, current.perms) ? "" : "저장하지 않은 변경이 있습니다." }); }}
           />
-          <p className="hint">등록·변경·삭제·처리권한을 켜면 조회권한도 함께 켜지고, 조회권한을 끄면 모두 꺼집니다. 서브권한은 조회권한만 있고, 정해진 메뉴 하나를 볼 수 있습니다.</p>
+          <p className="hint">등록·변경·삭제·처리권한을 켜면 조회권한도 함께 켜지고, 조회권한을 끄면 모두 꺼집니다. 서브권한은 조회권한만 있고, 정해진 메뉴만 볼 수 있습니다. 대금 지급은 재무 서브권한을 체크해야 보입니다.</p>
           <StatusMessage message={message} />
         </section>
       )}

@@ -41,12 +41,14 @@ PERM_MENUS = {                      # 메뉴코드: (전산팀장, 부서 팀장
 # {서브코드: 조회되는 메뉴코드들}
 SUB_VIEW_MENU = {
     11: {4001},         # 시스템: 사원 정보
-    12: {3001},         # 재무: 판매대금
+    12: {3004},         # 재무: 대금 지급
     13: {1001},         # 영업: 고객 관리
     14: {2002},         # 재고: 재고 현황
     15: {3003},         # 회계: 수익·비용
     16: {2011, 2015},   # 협력사: 협력사 정보, 발주매입청구(SRM 쪽)
 }
+# 서브권한을 체크해야만 보이는 메뉴. 업무 권한이나 팀장 자동 조회만으로는 보이지 않는다
+SUB_REQUIRED_MENU = {3004}   # 대금 지급
 SUB_VIEW_ONLY = "서브권한은 조회권한만 줄 수 있어요."
 
 
@@ -86,6 +88,8 @@ def _menu_funcs(user: User, menu: Menu, granted: dict[int, list[str]]) -> set[st
     # 서브권한은 연결된 메뉴에 조회만 더한다
     if any("VIEW" in granted.get(sub_cd, []) for sub_cd, menu_cds in SUB_VIEW_MENU.items() if menu.h_menu_cd in menu_cds):
         funcs.add("VIEW")
+    elif menu.h_menu_cd in SUB_REQUIRED_MENU:
+        return set()
     if funcs:
         funcs.add("ACCESS")
     return funcs
