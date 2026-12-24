@@ -3,9 +3,16 @@
 
 import secrets
 import time
+from typing import NamedTuple
 
-# {세션 ID: (직원 번호, 만료시각, 로그인 구분)}  로그인 구분: EMPLOYEE(직원) / PARTNER(협력사) / CUSTOMER(고객사)
-_sessions: dict[str, tuple[int, float, str]] = {}
+
+class Session(NamedTuple):
+    h_user_idx: int     # 직원 번호
+    expires: float      # 만료시각
+    login_type: str     # 로그인 구분: EMPLOYEE(직원) / PARTNER(협력사) / CUSTOMER(고객사)
+
+
+_sessions: dict[str, Session] = {}   # {세션 ID: 세션}
 
 DEFAULT_LOGIN_TYPE = "EMPLOYEE"
 
@@ -14,29 +21,29 @@ DEFAULT_LOGIN_TYPE = "EMPLOYEE"
 def create_session(h_user_idx: int, ttl_seconds: int, login_type: str = DEFAULT_LOGIN_TYPE) -> str:
     now = time.time()
     # 만료된 채로 남은 세션이 계속 쌓이지 않게 로그인할 때 비운다
-    for sid in [sid for sid, (_, expires, _t) in _sessions.items() if expires <= now]:
+    for sid in [sid for sid, session in _sessions.items() if session.expires <= now]:
         del _sessions[sid]
     sid = secrets.token_urlsafe(32)      # 추측할 수 없는 값
-    _sessions[sid] = (h_user_idx, now + ttl_seconds, login_type)
+    _sessions[sid] = Session(h_user_idx, now + ttl_seconds, login_type)
     return sid
 
 
 # 살아 있는 세션의 값, 없거나 만료됐으면 None
-def _alive(sid: str | None) -> tuple[int, float, str] | None:
+def _alive(sid: str | None) -> Session | None:
     found = _sessions.get(sid) if sid else None
-    return found if found and found[1] > time.time() else None
+    return found if found and found.expires > time.time() else None
 
 
 # 살아 있는 세션이면 직원 번호, 아니면 None
 def read_session(sid: str | None) -> int | None:
     found = _alive(sid)
-    return found[0] if found else None
+    return found.h_user_idx if found else None
 
 
 # 살아 있는 세션이면 로그인 구분, 아니면 None
 def read_login_type(sid: str | None) -> str | None:
     found = _alive(sid)
-    return found[2] if found else None
+    return found.login_type if found else None
 
 
 def delete_session(sid: str | None) -> None:

@@ -1,33 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useState } from "react";
 import SideMenu from "@/components/SideMenu";
 import ChatPanel from "@/components/ChatPanel";
-import { api, MenuNode, User } from "@/lib/api";
-import { explainError } from "@/lib/session";
+import { api, User } from "@/lib/api";
+import { fetchMenus, usePageData } from "@/hooks/usePageData";
 
 // 직원 목록 화면 (로그인 후 첫 화면)
 // "use client"(맨 윗줄): 서버가 아닌 브라우저에서 동작하는 화면이라는 표시
 export default function DashboardPage() {
-  const router = useRouter();
   // useState: 값이 바뀌면 화면을 다시 그리는 변수. [현재값, 바꾸는 함수]
   const [users, setUsers] = useState<User[]>([]);
-  const [menus, setMenus] = useState<MenuNode[]>([]);
-  const [error, setError] = useState("");
 
-  // useEffect: 화면이 처음 나타난 뒤 실행 (여기서 데이터를 불러온다)
-  useEffect(() => {
-    // Promise.all: 두 요청을 동시에 보내고 모두 끝날 때까지 기다린다
-    Promise.all([api<User[]>("/hrm/user"), api<MenuNode[]>("/hrm/perm/menus")])
-      .then(([u, menu]) => { setUsers(u); setMenus(menu); })
-      // 로그인이 풀렸으면(401) 로그인 화면으로 보내고, 그 밖의 오류는 화면에 보여준다
-      .catch(async (e) => setError(await explainError(e, router)));
-  }, [router]);
+  // Promise.all: 두 요청을 동시에 보내고 모두 끝날 때까지 기다린다
+  const load = useCallback(async () => {
+    const [list, menu] = await Promise.all([api<User[]>("/hrm/user"), fetchMenus()]);
+    setUsers(list);
+    return menu;
+  }, []);
+  // 로그인이 풀렸으면(401) 로그인 화면으로 보내고, 그 밖의 오류는 error 에 담긴다
+  const { menus, error } = usePageData(load);
 
   return (
     <div className="layout">
-      <SideMenu menus={menus} />
+      <SideMenu menus={menus ?? []} />
       <div className="wrap">
         <div className="bar">
           <h1>직원 목록</h1>

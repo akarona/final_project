@@ -6,19 +6,13 @@ import { useState } from "react";
 import { api, Role, User } from "@/lib/api";
 import { deptName, positionName, RETIRED } from "@/lib/org";
 import { usePermData } from "../usePermData";
-import { ROWS } from "../constants";
 import { MENU } from "@/lib/menu";
 import { plain } from "@/lib/text";
 import PageShell from "@/components/PageShell";
 import StatusMessage from "@/components/StatusMessage";
 import { useConfirm } from "@/components/ConfirmDialog";
+import RoleTable from "../_components/RoleTable";
 import UserTable from "../_components/UserTable";
-
-// 그룹이 할 수 있는 업무 이름 (조회권한이 있는 업무)
-function areasOf(role: Role): string {
-  const names = ROWS.filter((r) => role.perms[r.code]?.includes("VIEW")).map((r) => r.name);
-  return names.join(", ") || "없음";
-}
 
 export default function PermUsersPage() {
   const { menus, funcs, roles, users, me, current, pick, run, busy, message, error } = usePermData(MENU.PERM_USERS);
@@ -81,25 +75,7 @@ export default function PermUsersPage() {
       module="HRM"
       context={context}
     >
-      <section className="panel">
-        <h2>권한 그룹 목록</h2>
-        {roles.length === 0 ? <p>아직 권한 그룹이 없어요. 업무권한관리에서 먼저 만들어 주세요.</p> : (
-          <div className="scroll">
-            <table>
-              <thead><tr><th>권한 그룹</th><th>할 수 있는 업무</th><th>사용자</th></tr></thead>
-              <tbody>
-                {roles.map((r) => (
-                  <tr key={r.h_role_idx} className={r === current ? "sel clickable" : "clickable"} onClick={() => select(r.h_role_idx)}>
-                    <td><button type="button" className="link" aria-pressed={r === current}>{r.h_role_nm}</button></td>
-                    <td>{areasOf(r)}</td>
-                    <td>{r.user_count}명</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      <RoleTable roles={roles} current={current} onSelect={select} />
 
       <StatusMessage message={message} />
       {!canEdit && <p className="hint">보기 전용입니다. 권한은 전산팀장만 바꿀 수 있습니다.</p>}
