@@ -5,7 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.HRM.hrm_user_models import User
 from services.CHATBOT.tool_base import NoInput, Tool
-from services.HRM.hrm_perm_service import PERM_USERS, RoleService
+from services.HRM.hrm_perm_service import PERM_USERS
+from services.HRM.hrm_role_service import RoleService
 from services.HRM.hrm_user_service import RETIRED
 
 MAX_ROWS = 20

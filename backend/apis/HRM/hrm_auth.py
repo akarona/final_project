@@ -23,6 +23,11 @@ SESSION_TTL = 60 * 60             # 기본: 60분 (브라우저를 닫으면 쿠
 REMEMBER_TTL = 60 * 60 * 24 * 7   # 로그인 유지: 7일
 
 
+# 요청의 쿠키에 담긴 세션 ID (없으면 None)
+def _session_id(request: Request) -> str | None:
+    return request.cookies.get(SESSION_COOKIE)
+
+
 # ── 검사 함수 ──
 # 개발용(SKIP_LOGIN) 가상의 전산팀장. DB에 저장하지 않는다
 def _dev_user() -> User:
@@ -32,7 +37,7 @@ def _dev_user() -> User:
 
 # 로그인한 직원 확인 (인증이 필요한 API에서 Depends 로 쓴다). 쿠키의 세션 ID → 서버 세션 → 직원 조회
 async def get_current_user(request: Request, service: UserService = Depends(get_user_service)) -> User:
-    user = await service.user_from_session(read_session(request.cookies.get(SESSION_COOKIE)))
+    user = await service.user_from_session(read_session(_session_id(request)))
     # 개발용: SKIP_LOGIN=true 면 로그인하지 않아도 통과
     # [꺼 둠] 이 PC 에서 온 요청만 통과시키는 제한. 지금은 SKIP_LOGIN 을 켜면 다른 PC 의 요청도 전산팀장이 된다
     # 다시 켜려면: 아래 주석 줄로 바꾸고, hrm_login_guard.py 의 주석과 위쪽 import 를 풀고,
@@ -91,14 +96,14 @@ async def login(
     user = await service.login(payload)
     login_succeeded(payload.h_user_id)
     ttl = REMEMBER_TTL if payload.remember else SESSION_TTL
-    delete_session(request.cookies.get(SESSION_COOKIE))      # 다시 로그인하면 이전 세션은 버린다
+    delete_session(_session_id(request))      # 다시 로그인하면 이전 세션은 버린다
     sid = create_session(user.h_user_idx, ttl, payload.login_type)
     _set_session_cookie(request, response, sid, ttl if payload.remember else None)
 
 
 @auth_router.post("/logout", status_code=204)
 async def logout(request: Request, response: Response):
-    delete_session(request.cookies.get(SESSION_COOKIE))      # 서버에서 지워야 복사해 둔 쿠키도 못 쓴다
+    delete_session(_session_id(request))      # 서버에서 지워야 복사해 둔 쿠키도 못 쓴다
     response.delete_cookie(SESSION_COOKIE, path="/")
 
 
@@ -106,5 +111,5 @@ async def logout(request: Request, response: Response):
 @auth_router.get("/me", response_model=UserMe)
 async def me(request: Request, user: User = Depends(get_current_user)):
     # DB 객체에서 같은 이름의 항목을 옮겨 담고, is_admin·login_type 만 채운다 (SKIP_LOGIN 처럼 세션이 없으면 직원)
-    login_type = read_login_type(request.cookies.get(SESSION_COOKIE)) or DEFAULT_LOGIN_TYPE
+    login_type = read_login_type(_session_id(request)) or DEFAULT_LOGIN_TYPE
     return UserMe.model_validate(user).model_copy(update={"is_admin": is_chief(user), "login_type": login_type})
