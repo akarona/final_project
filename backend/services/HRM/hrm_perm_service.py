@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config.database import get_db
 from models.HRM.hrm_user_models import Menu, PermLog, Role, RolePermission, User
 from schemas.HRM.hrm_perm_schemas import PermLogIn
-from services.HRM.hrm_comm_service import INVALID_REQUEST, NO_ROLE, commit_or_409, flush_or_409, is_chief
+from services.HRM.hrm_comm_service import INVALID_REQUEST, NO_ROLE, commit_or_409, flush_or_409, is_chief, perm_log
 from services.HRM.hrm_user_service import RETIRED, USER_NOT_FOUND
 
 # 작업: VIEW(조회) CREATE(등록) UPDATE(변경) DELETE(삭제) PROCESS(처리)
@@ -43,13 +43,25 @@ PERM_MENUS = {                      # 메뉴코드: (전산팀장, 부서 팀장
 
 # 이력에 적을 이름. 업무 코드는 DB 의 h_biz_perm_cd 값과 같다
 BIZ_NM = {1: "시스템", 2: "재무", 3: "영업", 4: "재고", 5: "회계", 6: "협력사"}
+# 서브권한: 업무마다 하나씩 있는 조회 전용 권한. 코드는 상위 업무 + 10 이고, 정해진 메뉴만 조회할 수 있다
+# {서브코드: 조회되는 메뉴코드들}
+SUB_VIEW_MENU = {
+    11: {4001},         # 시스템: 사원 정보
+    12: {3001},         # 재무: 판매대금
+    13: {1001},         # 영업: 고객 관리
+    14: {2002},         # 재고: 재고 현황
+    15: {3003},         # 회계: 수익·비용
+    16: {2011, 2015},   # 협력사: 협력사 정보, 발주매입청구(SRM 쪽)
+}
+SUB_VIEW_ONLY = "서브권한은 조회권한만 줄 수 있어요."
+BIZ_NM.update({cd: f"{BIZ_NM[cd - 10]} 서브" for cd in SUB_VIEW_MENU})
 FUNC_LABEL = {"VIEW": "조회", "CREATE": "등록", "UPDATE": "변경", "DELETE": "삭제", "PROCESS": "처리"}
 
 
 # 권한을 이력에 적을 글로 바꾼다. 예: "시스템(조회, 등록) / 영업(조회)". 권한이 없으면 "없음"
 def perms_text(perms: dict[int, list[str]] | dict[int, set[str]]) -> str:
     parts = [f"{BIZ_NM.get(biz_cd, biz_cd)}({', '.join(FUNC_LABEL[f] for f in FUNC_CD if f in funcs)})"
-             for biz_cd, funcs in sorted(perms.items()) if funcs]
+             for biz_cd, funcs in sorted(perms.items(), key=lambda p: (p[0] % 10, p[0])) if funcs]   # 업무 바로 뒤에 그 서브
     return " / ".join(parts) or NO_ROLE
 
 
@@ -85,6 +97,9 @@ def _menu_funcs(user: User, menu: Menu, granted: dict[int, list[str]]) -> set[st
         return set()
     funcs = set(granted.get(menu.h_biz_perm_cd, []))
     if lead and menu.h_biz_perm_cd in LEAD_VIEW_BIZ.get(user.h_dept_cd, set()):
+        funcs.add("VIEW")
+    # 서브권한은 연결된 메뉴에 조회만 더한다
+    if any("VIEW" in granted.get(sub_cd, []) for sub_cd, menu_cds in SUB_VIEW_MENU.items() if menu.h_menu_cd in menu_cds):
         funcs.add("VIEW")
     if funcs:
         funcs.add("ACCESS")
@@ -154,6 +169,7 @@ def get_perm_service(db: AsyncSession = Depends(get_db)) -> PermService:
 
 # ════ 권한 그룹 관리 ════
 DUPLICATE_NAME = "같은 이름의 그룹이 이미 있어요."
+ROLE_NOT_FOUND = "권한 그룹을 찾을 수 없어요."
 
 
 # 등록·변경·삭제·처리를 켜면 조회도 함께 켜진다 (보지 못하는 자료는 고칠 수 없으므로)
@@ -173,19 +189,17 @@ class RoleService:
     async def _find(self, h_role_idx: int) -> Role:
         role = await self.db.get(Role, h_role_idx)
         if role is None:
-            raise HTTPException(status_code=404, detail="권한 그룹을 찾을 수 없어요.")
+            raise HTTPException(status_code=404, detail=ROLE_NOT_FOUND)
         return role
 
     async def _user_count(self, h_role_idx: int) -> int:
         return await self.db.scalar(select(func.count()).where(User.h_role_idx == h_role_idx))
 
     # 이력 한 줄을 저장 대기열에 넣는다. 바꾸는 일과 같은 commit 으로 저장되므로 둘 중 하나만 남는 일이 없다
-    def _log(self, log_type: str, by_id: str | None, role_idx: int | None, role_nm: str | None,
+    def _log(self, log_type: str, by_id: str | None, role_idx: int, role_nm: str,
              before: str | None = None, after: str | None = None, target: User | None = None) -> None:
-        self.db.add(PermLog(
-            h_log_type=log_type, h_role_idx=role_idx, h_role_nm=role_nm,
-            h_target_id=target.h_user_id if target else None, h_target_nm=target.h_user_nm if target else None,
-            h_before=before, h_after=after, h_log_regi_id=by_id))
+        self.db.add(perm_log(log_type, by_id, role_idx=role_idx, role_nm=role_nm,
+                             before=before, after=after, target=target))
 
     # 그룹 하나를 DB 에서 다시 읽어 응답으로 만든다
     async def _out(self, h_role_idx: int) -> dict:
@@ -226,6 +240,9 @@ class RoleService:
     # 그룹의 권한을 통째로 교체. 저장하면 그 그룹을 가진 직원 모두에게 바로 적용된다
     async def set_perms(self, h_role_idx: int, perms: dict[int, list[str]], me_id: str) -> dict:
         role = await self._find(h_role_idx)
+        # 화면이 막아도 여기서 다시 검사한다
+        if any(biz_cd in SUB_VIEW_MENU and set(funcs) - {"VIEW"} for biz_cd, funcs in perms.items()):
+            raise HTTPException(status_code=400, detail=SUB_VIEW_ONLY)
         wanted = {biz_cd: _with_view(set(funcs)) for biz_cd, funcs in perms.items() if funcs}
         saved = await read_one_role_perms(self.db, h_role_idx)
         # 저장된 것과 같으면 아무것도 쓰지 않는다
@@ -304,16 +321,14 @@ class RoleService:
             raise HTTPException(status_code=400, detail="권한 그룹과 같은 그룹은 변경 후로 쓸 수 없어요.")
         names = set(await self.db.scalars(select(Role.h_role_nm)))
         if payload.h_after not in names or (payload.h_role_nm and payload.h_role_nm not in names):
-            raise HTTPException(status_code=404, detail="권한 그룹을 찾을 수 없어요.")
+            raise HTTPException(status_code=404, detail=ROLE_NOT_FOUND)
         target = None
         if payload.h_target_id:
             target = await self.db.scalar(select(User).where(User.h_user_id == payload.h_target_id))
             if target is None:
                 raise HTTPException(status_code=404, detail=USER_NOT_FOUND)
-        log = PermLog(
-            h_log_type="MANUAL", h_role_nm=payload.h_role_nm or None,
-            h_target_id=target.h_user_id if target else None, h_target_nm=target.h_user_nm if target else None,
-            h_before=payload.h_before or None, h_after=payload.h_after, h_log_regi_id=by_id)
+        log = perm_log("MANUAL", by_id, role_nm=payload.h_role_nm or None, target=target,
+                       before=payload.h_before or None, after=payload.h_after)
         self.db.add(log)
         await commit_or_409(self.db, INVALID_REQUEST)
         await self.db.refresh(log)

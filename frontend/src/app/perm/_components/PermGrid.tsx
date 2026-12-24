@@ -1,6 +1,6 @@
-// 업무권한(가로줄 6개) × 작업(세로줄 5개) 체크표
+// 업무권한과 서브권한(가로줄 12개) × 작업(세로줄 5개) 체크표. 서브권한 줄은 조회만 고를 수 있다
 import { Perms } from "@/lib/api";
-import { AREAS, OPS } from "../constants";
+import { OPS, ROWS } from "../constants";
 
 type Props = { perms: Perms; disabled: boolean; onChange: (next: Perms) => void };
 
@@ -22,23 +22,22 @@ export default function PermGrid({ perms, disabled, onChange }: Props) {
           <tr><th>업무권한</th>{OPS.map(([key, name]) => <th key={key} className="center">{name}</th>)}</tr>
         </thead>
         <tbody>
-          {AREAS.map(([area, areaName]) => {
-            const label = `${areaName}업무관리권한`;
-            return (
-              <tr key={area}>
-                <th>{label}</th>
-                {OPS.map(([key, name]) => (
-                  <td key={key} className="center">
+          {ROWS.map(({ code, label, sub }) => (
+            <tr key={code}>
+              <th>{sub ? `└ ${label}` : label}</th>
+              {OPS.map(([key, name]) => (
+                <td key={key} className="center">
+                  {sub && key !== "VIEW" ? "-" : (
                     <input
                       type="checkbox" aria-label={`${label} ${name}`} disabled={disabled}
-                      checked={perms[area]?.includes(key) ?? false}
-                      onChange={(e) => toggle(area, key, e.target.checked)}
+                      checked={perms[code]?.includes(key) ?? false}
+                      onChange={(e) => toggle(code, key, e.target.checked)}
                     />
-                  </td>
-                ))}
-              </tr>
-            );
-          })}
+                  )}
+                </td>
+              ))}
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

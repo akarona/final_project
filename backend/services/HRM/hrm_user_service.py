@@ -8,9 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.database import get_db
-from models.HRM.hrm_user_models import PermLog, Role, User
+from models.HRM.hrm_user_models import Role, User
 from schemas.HRM.hrm_user_schemas import LoginRequest, UserCreate, UserUpdate
-from services.HRM.hrm_comm_service import INVALID_REQUEST, NO_ROLE, commit_or_409
+from services.HRM.hrm_comm_service import INVALID_REQUEST, NO_ROLE, commit_or_409, perm_log
 
 RETIRED = "퇴직"   # 이 상태의 직원은 로그인할 수 없다
 DUPLICATE_ID = "이미 등록된 아이디예요."
@@ -97,10 +97,9 @@ class UserService:
             if user.h_role_idx is not None:
                 # 같은 저장(commit)에서 권한 변경 이력도 남긴다
                 role_nm = await self.db.scalar(select(Role.h_role_nm).where(Role.h_role_idx == user.h_role_idx))
-                self.db.add(PermLog(
-                    h_log_type="USER_REMOVE", h_role_idx=user.h_role_idx, h_role_nm=role_nm,
-                    h_target_id=user.h_user_id, h_target_nm=user.h_user_nm,
-                    h_before=role_nm or NO_ROLE, h_after=NO_ROLE, h_log_regi_id=updt_id))
+                self.db.add(perm_log(
+                    "USER_REMOVE", updt_id, role_idx=user.h_role_idx, role_nm=role_nm, target=user,
+                    before=role_nm or NO_ROLE, after=NO_ROLE))
             user.h_role_idx = None                       # 부서를 옮기면 이전 업무의 그룹은 해제
             user.h_user_dept_cd = changes["h_dept_cd"]   # 두 부서 컬럼은 항상 같은 값
         # setattr(user, "h_user_nm", 값) 은 user.h_user_nm = 값 과 같다

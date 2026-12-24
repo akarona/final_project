@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, MenuNode, PermLog, Role, User } from "@/lib/api";
-import { findMenu, MENU } from "@/lib/menu";
+import { menuFuncs, MENU } from "@/lib/menu";
 import { explainError } from "@/lib/session";
 import { plain, shortDateTime } from "@/lib/text";
 import PageShell from "@/components/PageShell";
@@ -39,10 +39,10 @@ export default function PermLogPage() {
     (async () => {
       try {
         const menu = await api<MenuNode[]>("/hrm/perm/menus");
-        const node = findMenu(menu, MENU.PERM_LOG);
-        if (node) setLogs(await api<PermLog[]>("/hrm/perm/log"));
+        const funcs = menuFuncs(menu, MENU.PERM_LOG);
+        if (funcs) setLogs(await api<PermLog[]>("/hrm/perm/log"));
         // 수동 입력 선택 목록(그룹, 직원). 입력 권한이 있을 때만 읽는다
-        if (node?.funcs.includes("CREATE")) {
+        if (funcs?.includes("CREATE")) {
           const [roleList, userList] = await Promise.all([api<Role[]>("/hrm/perm/roles"), api<User[]>("/hrm/user")]);
           setRoles(roleList);
           setUsers(userList);
@@ -54,7 +54,8 @@ export default function PermLogPage() {
     })();
   }, [router]);
 
-  const canAdd = !!menus && !!findMenu(menus, MENU.PERM_LOG)?.funcs.includes("CREATE");
+  const funcs = menuFuncs(menus, MENU.PERM_LOG);
+  const canAdd = funcs?.includes("CREATE") ?? false;
 
   // 사람이 적은 이력은 확인 창에서 내용을 확인한 뒤에만 저장한다
   async function addLog(e: React.FormEvent) {
@@ -104,7 +105,7 @@ export default function PermLogPage() {
 
   return (
     <PageShell
-      menus={menus} allowed={menus !== null && !!findMenu(menus, MENU.PERM_LOG)} error={error}
+      menus={menus} allowed={funcs !== undefined} error={error}
       title="권한 변경 이력" note="권한 그룹과 사용자 배정을 바꾼 기록입니다. 시스템 밖에서 바뀐 것은 직접 적을 수 있고, 최근 순으로 보여주며 고치거나 지울 수 없습니다."
       module="HRM"
       context="권한 변경 이력"

@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { api, Perms, Role } from "@/lib/api";
 import { usePermData } from "./usePermData";
-import { AREAS, OPS } from "./constants";
+import { OPS, ROWS } from "./constants";
 import { MENU } from "@/lib/menu";
 import PageShell from "@/components/PageShell";
 import StatusMessage from "@/components/StatusMessage";
@@ -15,10 +15,20 @@ import PermGrid from "./_components/PermGrid";
 // 저장 전 변경 내용 { 그룹번호: 권한 }. 다른 화면에 다녀와도 남도록 컴포넌트 밖에도 기억한다
 let keptDrafts: Record<number, Perms> = {};
 
-// 두 권한이 같은지: 모든 칸을 하나씩 비교
-function samePerms(a: Perms, b: Perms): boolean {
-  return AREAS.every(([area]) => OPS.every(([op]) => !!a[area]?.includes(op) === !!b[area]?.includes(op)));
+// 확인 창에 보여줄 바뀌는 권한. 예: "재무: 등록권한 추가, 삭제권한 해제"
+function changes(before: Perms, after: Perms): string[] {
+  return ROWS.flatMap(({ code: area, name: areaName }) => {
+    const list = OPS.flatMap(([op, opName]) => {
+      const had = !!before[area]?.includes(op);
+      const has = !!after[area]?.includes(op);
+      return had === has ? [] : [`${opName} ${has ? "추가" : "해제"}`];
+    });
+    return list.length ? [`${areaName}: ${list.join(", ")}`] : [];
+  });
 }
+
+// 두 권한이 같은지: 바뀌는 칸이 하나도 없으면 같다
+const samePerms = (a: Perms, b: Perms) => changes(a, b).length === 0;
 
 export default function PermRolesPage() {
   const { menus, funcs, roles, current, pick, run, busy, message, setMessage, error } = usePermData(MENU.PERM_ROLES);
@@ -89,18 +99,6 @@ export default function PermRolesPage() {
     });
   }
 
-  // 확인 창에 보여줄 바뀌는 권한. 예: "재무: 등록권한 추가, 삭제권한 해제"
-  function changes(before: Perms, after: Perms): string[] {
-    return AREAS.flatMap(([area, areaName]) => {
-      const list = OPS.flatMap(([op, opName]) => {
-        const had = !!before[area]?.includes(op);
-        const has = !!after[area]?.includes(op);
-        return had === has ? [] : [`${opName} ${has ? "추가" : "해제"}`];
-      });
-      return list.length ? [`${areaName}: ${list.join(", ")}`] : [];
-    });
-  }
-
   async function save(role: Role) {
     const agreed = await confirm({
       title: `"${role.h_role_nm}" 그룹의 권한을 저장할까요?`, details: changes(role.perms, drafts[role.h_role_idx]!),
@@ -158,7 +156,7 @@ export default function PermRolesPage() {
             perms={drafts[current.h_role_idx] ?? current.perms} disabled={busy || !canUpdate}
             onChange={(next) => { setDraft(current.h_role_idx, next); setMessage({ text: samePerms(next, current.perms) ? "" : "저장하지 않은 변경이 있습니다." }); }}
           />
-          <p className="hint">등록·변경·삭제·처리권한을 켜면 조회권한도 함께 켜지고, 조회권한을 끄면 모두 꺼집니다.</p>
+          <p className="hint">등록·변경·삭제·처리권한을 켜면 조회권한도 함께 켜지고, 조회권한을 끄면 모두 꺼집니다. 서브권한은 조회권한만 있고, 정해진 메뉴 하나를 볼 수 있습니다.</p>
           <StatusMessage message={message} />
         </section>
       )}

@@ -7,3 +7,9 @@ export const AREAS = [[1, "시스템"], [2, "재무"], [3, "영업"], [4, "재�
 export const OPS = [
   ["VIEW", "조회권한"], ["CREATE", "등록권한"], ["UPDATE", "변경권한"], ["DELETE", "삭제권한"], ["PROCESS", "처리권한"],
 ] as const;
+
+// 체크표의 줄: 업무마다 바로 아래에 서브권한(조회 전용, 업무코드 + 10)이 하나씩 붙는다
+export const ROWS = AREAS.flatMap(([code, name]) => [
+  { code: code as number, name: name as string, label: `${name}업무관리권한`, sub: false },
+  { code: code + 10, name: `${name} 서브`, label: `${name}업무서브권한`, sub: true },
+]);

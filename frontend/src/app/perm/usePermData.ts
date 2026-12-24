@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, Me, MenuNode, Role, User } from "@/lib/api";
-import { findMenu } from "@/lib/menu";
+import { findMenu, menuFuncs } from "@/lib/menu";
 import { explainError } from "@/lib/session";
 import { Message } from "@/components/StatusMessage";
 
@@ -69,7 +69,7 @@ export function usePermData(menuCd: number) {
   // 고른 그룹이 없거나 삭제됐으면 첫 번째 그룹
   const current: Role | undefined = roles.find((r) => r.h_role_idx === picked) ?? roles[0];
   // 이 화면에서 내가 쓸 수 있는 기능. undefined 면 볼 권한이 없다
-  const funcs = menus ? findMenu(menus, menuCd)?.funcs : undefined;
+  const funcs = menuFuncs(menus, menuCd);
 
   return { menus, funcs, roles, users, me, current, pick, run, busy, message, setMessage, error };
 }

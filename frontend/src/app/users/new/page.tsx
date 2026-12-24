@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PageShell from "@/components/PageShell";
 import { api, MenuNode, User } from "@/lib/api";
-import { findMenu, MENU } from "@/lib/menu";
+import { menuFuncs, MENU } from "@/lib/menu";
 import { deptName, DEPTS, positionName, USER_TYPES, userTypeName } from "@/lib/org";
 import { explainError } from "@/lib/session";
 import StatusMessage, { Message } from "@/components/StatusMessage";
@@ -45,10 +45,17 @@ export default function UserAddPage() {
     const form = e.currentTarget;
     const data = new FormData(form);           // 입력칸의 값을 name 으로 꺼낸다
     const value = (key: string) => String(data.get(key) ?? "");
-    const id = value("id").trim();
-    const name = value("name").trim();
+    // 확인 창에 보여주는 값과 저장하는 값이 같도록 한 번만 만든다
+    const input = {
+      h_user_id: value("id").trim(),
+      h_user_nm: value("name").trim(),
+      password: value("password"),
+      h_dept_cd: Number(value("dept")),
+      h_user_lead_yn: data.get("lead") ? "Y" : "N",
+      h_user_type: value("type"),
+    };
 
-    const problem = checkForm(name, id, value("password"), value("confirm"));
+    const problem = checkForm(input.h_user_nm, input.h_user_id, input.password, value("confirm"));
     if (problem) {
       setMessage({ text: problem, bad: true });
       return;
@@ -56,24 +63,15 @@ export default function UserAddPage() {
     // 비밀번호는 확인 창에 보여주지 않는다
     const agreed = await confirm({
       title: "사용자를 등록할까요?",
-      details: [`아이디: ${id}`, `이름: ${name}`, `부서: ${deptName(Number(value("dept")))}`, `직책: ${positionName(data.get("lead") ? "Y" : "N")}`, `계정 유형: ${userTypeName(value("type"))}`],
+      details: [`아이디: ${input.h_user_id}`, `이름: ${input.h_user_nm}`, `부서: ${deptName(input.h_dept_cd)}`,
+        `직책: ${positionName(input.h_user_lead_yn)}`, `계정 유형: ${userTypeName(input.h_user_type)}`],
       okText: "등록",
     });
     if (!agreed) return;
     setBusy(true);
     setMessage({ text: "" });
     try {
-      const made = await api<User>("/hrm/user", {
-        method: "POST",
-        body: JSON.stringify({
-          h_user_id: id,
-          h_user_nm: name,
-          password: value("password"),
-          h_dept_cd: Number(value("dept")),
-          h_user_lead_yn: data.get("lead") ? "Y" : "N",
-          h_user_type: value("type"),
-        }),
-      });
+      const made = await api<User>("/hrm/user", { method: "POST", body: JSON.stringify(input) });
       form.reset();                            // 이어서 다음 사람을 입력할 수 있게 비운다
       setUsers((list) => [...list, made]);     // 아래 목록에 바로 보이게
       setMessage({ text: `${made.h_user_nm}(${made.h_user_id}) 사용자를 추가했습니다.` });
@@ -85,7 +83,7 @@ export default function UserAddPage() {
     }
   }
 
-  const canCreate = menus ? findMenu(menus, MENU.USER_ADD)?.funcs.includes("CREATE") ?? false : false;
+  const canCreate = menuFuncs(menus, MENU.USER_ADD)?.includes("CREATE") ?? false;
 
   return (
     <PageShell

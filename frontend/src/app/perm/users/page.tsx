@@ -6,7 +6,7 @@ import { useState } from "react";
 import { api, Role, User } from "@/lib/api";
 import { deptName, positionName, RETIRED } from "@/lib/org";
 import { usePermData } from "../usePermData";
-import { AREAS } from "../constants";
+import { ROWS } from "../constants";
 import { MENU } from "@/lib/menu";
 import { plain } from "@/lib/text";
 import PageShell from "@/components/PageShell";
@@ -16,7 +16,7 @@ import UserTable from "../_components/UserTable";
 
 // 그룹이 할 수 있는 업무 이름 (조회권한이 있는 업무)
 function areasOf(role: Role): string {
-  const names = AREAS.filter(([area]) => role.perms[area]?.includes("VIEW")).map(([, name]) => name);
+  const names = ROWS.filter((r) => role.perms[r.code]?.includes("VIEW")).map((r) => r.name);
   return names.join(", ") || "없음";
 }
 

@@ -21,20 +21,22 @@ def create_session(h_user_idx: int, ttl_seconds: int, login_type: str = DEFAULT_
     return sid
 
 
+# 살아 있는 세션의 값, 없거나 만료됐으면 None
+def _alive(sid: str | None) -> tuple[int, float, str] | None:
+    found = _sessions.get(sid) if sid else None
+    return found if found and found[1] > time.time() else None
+
+
 # 살아 있는 세션이면 직원 번호, 아니면 None
 def read_session(sid: str | None) -> int | None:
-    found = _sessions.get(sid) if sid else None
-    if found is None or found[1] <= time.time():
-        return None
-    return found[0]
+    found = _alive(sid)
+    return found[0] if found else None
 
 
 # 살아 있는 세션이면 로그인 구분, 아니면 None
 def read_login_type(sid: str | None) -> str | None:
-    found = _sessions.get(sid) if sid else None
-    if found is None or found[1] <= time.time():
-        return None
-    return found[2]
+    found = _alive(sid)
+    return found[2] if found else None
 
 
 def delete_session(sid: str | None) -> None:
