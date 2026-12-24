@@ -8,9 +8,9 @@ from models.HRM.hrm_user_models import User
 from schemas.HRM.hrm_perm_schemas import (
     MenuNode, PermLogIn, PermLogOut, RoleNameIn, RoleOut, RolePermsIn, RoleUsersIn, RoleUsersOut,
 )
-from services.HRM.hrm_perm_service import (
-    PERM_LOG, PERM_SETUP, PERM_USERS, PermService, RoleService, get_perm_service, get_role_service,
-)
+from services.HRM.hrm_perm_log_service import PermLogService, get_perm_log_service
+from services.HRM.hrm_perm_service import PERM_LOG, PERM_SETUP, PERM_USERS, PermService, get_perm_service
+from services.HRM.hrm_role_service import RoleService, get_role_service
 
 perm_router = APIRouter(prefix="/hrm/perm", tags=["권한"], dependencies=[Depends(get_current_user)])
 
@@ -91,7 +91,7 @@ async def remove_role_users(
 @perm_router.get("/log", response_model=list[PermLogOut])
 async def list_perm_log(
     limit: int = Query(200, ge=1, le=500), _: User = Depends(require_perm(PERM_LOG, "VIEW")),
-    service: RoleService = Depends(get_role_service),
+    service: PermLogService = Depends(get_perm_log_service),
 ):
     return await service.list_log(limit)
 
@@ -99,6 +99,6 @@ async def list_perm_log(
 @perm_router.post("/log", response_model=PermLogOut, status_code=201)
 async def add_perm_log(
     payload: PermLogIn, me: User = Depends(require_perm(PERM_LOG, "CREATE")),
-    service: RoleService = Depends(get_role_service),
+    service: PermLogService = Depends(get_perm_log_service),
 ):
     return await service.add_manual_log(payload, me.h_user_id)

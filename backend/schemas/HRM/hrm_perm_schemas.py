@@ -4,12 +4,20 @@ from typing import Annotated, Literal
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 # 작업 5가지: 조회 / 등록 / 변경 / 삭제 / 처리
 Func = Literal["VIEW", "CREATE", "UPDATE", "DELETE", "PROCESS"]
 # 업무 코드: 1 시스템 / 2 재무 / 3 영업 / 4 재고 / 5 회계 / 6 협력사
-BizCd = Annotated[int, Field(ge=1, le=6)]
+# 서브권한(조회 전용)은 상위 업무 코드 + 10: 11 ~ 16
+# JSON 의 키는 글자("13")라서 int 로 바꾼 뒤 검사한다 (Literal 은 바꿔 주지 않는다)
+def _biz_cd(value: int) -> int:
+    if value not in (1, 2, 3, 4, 5, 6, 11, 12, 13, 14, 15, 16):
+        raise ValueError("없는 업무 코드예요.")
+    return value
+
+
+BizCd = Annotated[int, AfterValidator(_biz_cd)]
 # 그룹 이름: 앞뒤 공백을 지운 뒤 1~50자
 RoleNm = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 

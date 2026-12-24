@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { USER_TYPES } from "@/lib/org";
 
 // 로그인 화면. 성공하면 백엔드가 세션 쿠키를 심어 주고 대시보드로 이동한다
 export default function LoginPage() {
@@ -43,9 +44,7 @@ export default function LoginPage() {
       <h1>GenERP 로그인</h1>
       <label>로그인 구분
         <select name="login_type" defaultValue="EMPLOYEE">
-          <option value="EMPLOYEE">직원</option>
-          <option value="PARTNER">협력사</option>
-          <option value="CUSTOMER">고객사</option>
+          {USER_TYPES.map(([cd, label]) => <option key={cd} value={cd}>{label}</option>)}
         </select>
       </label>
       <label>아이디<input type="text" name="id" required autoFocus /></label>

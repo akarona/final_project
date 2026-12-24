@@ -17,3 +17,8 @@ export function findMenu(nodes: MenuNode[], code: number): MenuNode | undefined 
     if (found) return found;
   }
 }
+
+// 그 메뉴에서 내가 쓸 수 있는 기능. 아직 불러오기 전이거나 볼 권한이 없으면 undefined
+export function menuFuncs(menus: MenuNode[] | null, code: number): string[] | undefined {
+  return menus ? findMenu(menus, code)?.funcs : undefined;
+}

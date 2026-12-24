@@ -79,10 +79,10 @@ class LoginRequest(BaseModel):
     password: str
     remember: bool = False
     # 로그인 구분: 직원 / 협력사 / 고객사 (세션에 함께 저장된다)
-    login_type: Literal["EMPLOYEE", "PARTNER", "CUSTOMER"] = "EMPLOYEE"
+    login_type: UserType = "EMPLOYEE"
 
 
 # 로그인한 본인 정보 응답
 class UserMe(UserBase):
     is_admin: bool = False      # 전산팀장 여부 (직원 등록/수정/삭제 권한)
-    login_type: Literal["EMPLOYEE", "PARTNER", "CUSTOMER"] = "EMPLOYEE"   # 로그인할 때 고른 구분
+    login_type: UserType = "EMPLOYEE"   # 로그인할 때 고른 구분

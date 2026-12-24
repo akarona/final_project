@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Me } from "@/lib/api";
 import { deptName, positionName } from "@/lib/org";
-import { leaveExpiredSession } from "@/lib/session";
+import { logoutToLogin } from "@/lib/session";
 import styles from "./SideMenu.module.css";
 
 export default function Account({ me }: { me: Me }) {
@@ -29,7 +29,7 @@ export default function Account({ me }: { me: Me }) {
       {/* 서버 세션과 쿠키를 지운 뒤 로그인 화면으로 간다. 접힌 메뉴에서는 아이콘만 보인다 */}
       <button
         type="button" className={styles.logout} disabled={leaving} title="로그아웃" aria-label="로그아웃"
-        onClick={() => { setLeaving(true); leaveExpiredSession(router); }}
+        onClick={() => { setLeaving(true); logoutToLogin(router); }}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 8l4 4-4 4M20 12H9" />
