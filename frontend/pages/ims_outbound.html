@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>판매 출고 · IMS 재고관리</title>
+<link rel="stylesheet" href="ims_common.css">
+</head>
+<body>
+<div class="app" id="app">
+<aside id="side"></aside>
+<main>
+<div class="top" id="top"></div>
+<div class="wms">
+  <div class="row2">
+    <div class="card">
+      <div class="hd"><h1>판매 출고 <small>CRM 요청 처리 현황 · 조회 전용</small></h1><div class="seg" id="tabs"><button type="button" data-s="출고대기" class="on">출고 대기</button><button type="button" data-s="출고완료">출고 완료</button></div></div>
+      <div class="tools"><input type="search" id="q" placeholder="주문번호, 고객 검색" aria-label="주문 검색"></div>
+      <div class="orders" id="orders"></div>
+    </div>
+    <div class="card" id="detail" aria-live="polite"></div>
+  </div>
+</div>
+</main>
+<section class="chat" id="chat" aria-label="AI 비서"></section>
+</div>
+<script src="../apis/ims_api.js"></script>
+<script src="ims_common.js"></script>
+<script src="ims_outbound.js"></script>
+</body>
+</html>
