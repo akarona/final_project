@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>재고 현황 · IMS 재고관리</title>
+<link rel="stylesheet" href="ims_common.css">
+</head>
+<body>
+<div class="app" id="app">
+<aside id="side"></aside>
+<main>
+<div class="top" id="top"></div>
+<div class="wms">
+  <div class="card">
+    <div class="hd"><h2>안전재고 미달 <span id="lowCnt"></span></h2><small>가용수량이 안전재고보다 적은 품목</small></div>
+    <div class="alerts" id="alerts"></div>
+  </div>
+  <div class="card">
+    <div class="hd"><h1>재고 현황</h1><small>가용수량 = 현재고 − 예약</small></div>
+    <div class="tools">
+      <input type="search" id="q" placeholder="품목번호, 품목명, 로트 검색" aria-label="재고 검색">
+      <label><input type="checkbox" id="low"> 미달 품목만</label>
+      <button type="button" class="btn" id="all">로트 모두 펼치기</button>
+    </div>
+    <div class="scroll"><table><thead><tr><th></th><th>품목번호</th><th>품목명</th><th>단위</th><th class="q">현재고</th><th class="q">예약</th><th class="q">가용수량</th><th class="q">안전재고</th><th>상태</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="pg" id="pg"></div>
+  </div>
+</div>
+</main>
+<section class="chat" id="chat" aria-label="AI 비서"></section>
+</div>
+<script src="../apis/ims_api.js"></script>
+<script src="ims_common.js"></script>
+<script src="ims_stock.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>품목 관리 · IMS 재고관리</title>
+<link rel="stylesheet" href="ims_common.css">
+</head>
+<body>
+<div class="app" id="app">
+<aside id="side"></aside>
+<main>
+<div class="top" id="top"></div>
+<div class="wms">
+  <div class="card">
+    <div class="hd"><h1>품목 관리</h1><button type="button" class="btn pri" id="add">+ 품목 등록</button></div>
+    <div class="tools">
+      <input type="search" id="q" placeholder="품목번호, 품목명 검색" aria-label="품목 검색">
+      <select id="unit" aria-label="단위"><option value="">전체 단위</option><option>EA</option><option>BOX</option><option>KG</option></select>
+    </div>
+    <div class="scroll"><table><thead><tr><th>품목번호</th><th>품목명</th><th>단위</th><th class="q">안전재고</th><th class="q">가용수량</th><th>상태</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="pg" id="pg"></div>
+  </div>
+</div>
+</main>
+<section class="chat" id="chat" aria-label="AI 비서"></section>
+</div>
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form id="form" novalidate>
+    <h2 id="dlgTitle"></h2>
+    <label>품목명<input type="text" id="fName" maxlength="100" autocomplete="off"></label>
+    <label>단위<select id="fUnit"><option>EA</option><option>BOX</option><option>KG</option></select></label>
+    <label>안전재고<input type="number" id="fSafety" min="0" step="1"></label>
+    <p class="err" id="err" role="alert"></p>
+    <div class="act"><button type="button" class="btn" id="cancel">취소</button><button class="btn pri">저장</button></div>
+  </form>
+</dialog>
+<script src="../apis/ims_api.js"></script>
+<script src="ims_common.js"></script>
+<script src="ims_item.js"></script>
+</body>
+</html>
