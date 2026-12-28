@@ -1,0 +1,88 @@
+# 직원(hrm_user) API 요청/응답 형식. 필드 이름은 models/HRM/hrm_user_models.py 의 User 와 같다.
+
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+# 부서 코드: 10 영업 / 20 구매 / 30 재무 / 40 관리 / 90 전산
+# Literal: 적힌 값 중 하나만 허용
+Dept = Literal[10, 20, 30, 40, 90]
+Lead = Literal["Y", "N"]
+# 계정 유형: EMPLOYEE 직원 / PARTNER 협력사 / CUSTOMER 고객사
+UserType = Literal["EMPLOYEE", "PARTNER", "CUSTOMER"]
+
+
+# bcrypt 는 비밀번호를 72바이트까지만 쓴다 (한글은 글자당 3바이트)
+def _check_password(value: str) -> str:
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("비밀번호가 너무 길어요. (영문 72자, 한글 24자 이내)")
+    return value
+
+
+# 평문 비밀번호 타입: 4자 이상 + 위의 길이 검사
+# Annotated: 타입(str)에 검사 규칙을 붙여 한 번 정의하고 여러 곳에서 쓴다
+Password = Annotated[str, Field(min_length=4), AfterValidator(_check_password)]
+
+
+# 직원 저장
+# BaseModel: 들어온 데이터의 타입·길이를 자동으로 검사한다 (틀리면 422 오류)
+class UserCreate(BaseModel):
+    h_user_id: str = Field(min_length=1, max_length=100)    # 로그인 아이디
+    h_user_nm: str = Field(min_length=1, max_length=30)     # 이름
+    password: Password                                      # 평문 비밀번호 (저장할 때 해시로 바꿈)
+    h_dept_cd: Dept                                         # 부서 코드 (필수)
+    h_user_lead_yn: Lead = "N"                              # 팀장급 여부
+    h_user_type: UserType = "EMPLOYEE"                      # 계정 유형 (로그인 구분과 맞아야 로그인됨)
+    h_user_divi: str | None = Field(default=None, max_length=100)  # 표시용 구분/직책
+    h_user_stat: str | None = Field(default="재직", max_length=50)  # 상태
+
+
+# 직원 수정: 보낸 항목만 바꾼다
+class UserUpdate(BaseModel):
+    h_user_id: str | None = Field(default=None, min_length=1, max_length=100)
+    h_user_nm: str | None = Field(default=None, min_length=1, max_length=30)
+    password: Password | None = None
+    h_dept_cd: Dept | None = None
+    h_user_lead_yn: Lead | None = None
+    h_user_type: UserType | None = None
+    h_user_divi: str | None = Field(default=None, max_length=100)
+    h_user_stat: str | None = Field(default=None, max_length=50)
+
+
+# 직원 정보 응답들이 같이 쓰는 항목 (비밀번호 h_pswd 는 절대 내보내지 않는다)
+class UserBase(BaseModel):
+    # from_attributes: DB 객체(User)를 그대로 이 응답 형식으로 바꿀 수 있게
+    model_config = ConfigDict(from_attributes=True)
+
+    h_user_idx: int
+    h_user_id: str
+    h_user_nm: str
+    h_user_divi: str | None = None
+    h_dept_cd: int | None = None
+    h_user_lead_yn: str = "N"
+
+
+# 직원 응답
+class UserOut(UserBase):
+    h_user_stat: str | None = None
+    h_user_type: str = "EMPLOYEE"
+    h_role_idx: int | None = None
+    h_user_regi_dt: datetime | None = None
+    h_user_regi_id: str | None = None
+    h_user_updt_dt: datetime | None = None
+    h_user_updt_id: str | None = None
+
+
+class LoginRequest(BaseModel):
+    h_user_id: str
+    password: str
+    remember: bool = False
+    # 로그인 구분: 직원 / 협력사 / 고객사 (세션에 함께 저장된다)
+    login_type: UserType = "EMPLOYEE"
+
+
+# 로그인한 본인 정보 응답
+class UserMe(UserBase):
+    is_admin: bool = False      # 전산팀장 여부 (직원 등록/수정/삭제 권한)
+    login_type: UserType = "EMPLOYEE"   # 로그인할 때 고른 구분
