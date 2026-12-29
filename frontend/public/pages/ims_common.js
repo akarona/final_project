@@ -6,10 +6,13 @@ const num = (v) => Number(v).toLocaleString('ko-KR');
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const orderNo = (idx) => `ORD-${idx}`;
 
+const mePromise = imsApi.getMe(); // 로그인한 직원과 권한. 화면마다 한 번만 부른다
+
 const IMS_PAGES = [
   ['main', '메인화면', 'ims_main.html'],
   ['item', '품목 관리', 'ims_item.html'],
   ['stock', '재고 현황', 'ims_stock.html'],
+  ['inbound', '구매 입고', 'ims_inbound.html'],
   ['outbound', '판매 출고', 'ims_outbound.html'],
 ];
 
@@ -34,9 +37,9 @@ function renderLayout(page) {
       </div>`).join('')}
     </nav>
     <div class="me">
-      <div class="h"><div class="av">테</div><div><b>테스트111</b><small>샘플 사용자</small></div></div>
-      <div class="r"><span>권한</span><b>HRM 연결 전</b></div>
-      <button type="button" class="btn" id="reset">샘플 데이터 초기화</button>
+      <div class="h"><div class="av" id="meAv">-</div><div><b id="meNm">확인 중</b><small id="mePerm"></small></div></div>
+      <div class="r"><span>데이터</span><b>${imsApi.USE_API ? '서버 (주문·이력은 샘플)' : '샘플'}</b></div>
+      <button type="button" class="btn" id="reset" ${imsApi.USE_API ? 'hidden' : ''}>샘플 데이터 초기화</button>
     </div>`;
   $('side').querySelectorAll('.gh').forEach((b) => {
     b.onclick = () => b.setAttribute('aria-expanded', b.parentElement.classList.toggle('open'));
@@ -46,6 +49,12 @@ function renderLayout(page) {
     await imsApi.resetSample();
     location.reload();
   };
+
+  mePromise.then((me) => {
+    $('meAv').textContent = me.name.slice(0, 1);
+    $('meNm').textContent = me.name;
+    $('mePerm').textContent = me.itemFuncs.includes('UPDATE') ? 'IMS 담당 (수정 가능)' : '조회 전용';
+  }).catch(() => { $('meNm').textContent = '확인 실패'; }); // 안내는 아래 unhandledrejection에서 한 번만 한다
 
   // 상단 바
   $('top').innerHTML = `
@@ -75,6 +84,13 @@ function renderLayout(page) {
   $('aiclose').onclick = () => setAi(false);
   $('aiopen').onclick = () => setAi(true);
 }
+
+// 데이터를 불러오지 못하면 빈 화면 대신 이유를 보여준다
+window.addEventListener('unhandledrejection', (e) => {
+  if (!(e.reason instanceof Error) || e.reason.status === undefined || $('loadErr')) return;
+  const login = e.reason.status === 401 ? ' <a href="/login">로그인하기</a>' : '';
+  document.querySelector('.wms').insertAdjacentHTML('afterbegin', `<div class="box" id="loadErr" role="alert">⚠ ${esc(e.reason.message)}${login}</div>`);
+});
 
 // 화면 아래에 잠깐 나타나는 안내
 let toastTimer;

@@ -1,13 +1,37 @@
 /* IMS 데이터 통신 파일
-   - 지금은 백엔드가 없어서 샘플 데이터를 브라우저(localStorage)에 저장해 사용한다.
-   - 백엔드가 완성되면 imsApi 안의 함수 내용만 실제 API 호출(fetch)로 바꾼다. 화면 파일은 그대로 쓴다. */
+   - 서버로 열면(http): 품목·재고·부족 알림·구매 입고는 백엔드 API(/api/ims/...)를 부른다.
+     주문과 입출고 이력은 아직 API가 없어서 샘플(ims_sample.js)을 보여준다.
+   - 파일로 직접 열면(file): 서버가 없으므로 모두 샘플을 브라우저(localStorage)에 저장해 사용한다. */
 
 const imsApi = (() => {
-  const KEY = 'ims_sample_v1';
+  const KEY = 'ims_sample_v4';
 
   // 화면에 보여줄 메시지와 HTTP 상태코드를 함께 담는 오류
   class ApiError extends Error {
     constructor(status, message) { super(message); this.status = status; }
+  }
+
+  /* ---------- 백엔드 호출 ---------- */
+  const USE_API = location.protocol.startsWith('http');
+
+  async function api(path, method = 'GET', body) {
+    let res;
+    try {
+      res = await fetch(`/api${path}`, {
+        method, credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: body && JSON.stringify(body),
+      });
+    } catch (e) {
+      throw new ApiError(0, '서버에 연결할 수 없습니다.');
+    }
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      // 422 입력 오류는 detail이 글자가 아니라 목록으로 온다
+      const detail = typeof data?.detail === 'string' ? data.detail : null;
+      throw new ApiError(res.status, detail ?? (res.status === 422 ? '입력값을 확인해 주세요.' : '요청에 실패했습니다.'));
+    }
+    return data;
   }
 
   /* ---------- 날짜 ---------- */
@@ -20,25 +44,25 @@ const imsApi = (() => {
     .filter((s) => s.i_item_idx === itemIdx)
     .sort((a, b) => a.i_lot_cd.localeCompare(b.i_lot_cd));
 
-  const availableOf = (db, itemIdx) => lotsOf(db, itemIdx).reduce((sum, s) => sum + s.on_hand - s.reserved, 0);
+  const availableOf = (db, itemIdx) => lotsOf(db, itemIdx).reduce((sum, s) => sum + s.i_on_hand - s.i_reserved, 0);
 
   // 입고: 새 로트를 만들고 이력을 남긴다
-  function addInbound(db, date, itemIdx, qty) {
+  function addInbound(db, date, itemIdx, qty, poIdx) {
     const day = date.replaceAll('-', '');
     const no = db.stocks.filter((s) => s.i_lot_cd.startsWith(day)).length + 1;
     const lot = `${day}-${String(no).padStart(3, '0')}`;
-    db.stocks.push({ i_item_idx: itemIdx, i_lot_cd: lot, on_hand: qty, reserved: 0 });
-    db.history.push({ date, type: 'IN', i_item_idx: itemIdx, i_lot_cd: lot, qty });
+    db.stocks.push({ i_item_idx: itemIdx, i_lot_cd: lot, i_on_hand: qty, i_reserved: 0 });
+    db.history.push({ date, type: 'IN', i_item_idx: itemIdx, i_lot_cd: lot, qty, s_po_idx: poIdx });
   }
 
-  // 예약: 주문의 모든 품목이 충분할 때만 오래된 로트부터 reserved를 늘린다
+  // 예약: 주문의 모든 품목이 충분할 때만 오래된 로트부터 i_reserved를 늘린다
   function reserveOrder(db, order) {
     if (order.lines.some((l) => availableOf(db, l.i_item_idx) < l.qty)) return false;
     order.lines.forEach((l) => {
       let need = l.qty;
       lotsOf(db, l.i_item_idx).forEach((s) => {
-        const take = Math.min(need, s.on_hand - s.reserved);
-        s.reserved += take;
+        const take = Math.min(need, s.i_on_hand - s.i_reserved);
+        s.i_reserved += take;
         need -= take;
       });
     });
@@ -46,17 +70,17 @@ const imsApi = (() => {
     return true;
   }
 
-  // 출고: 예약된 수량을 오래된 로트부터 on_hand, reserved에서 함께 뺀다 (선입선출)
+  // 출고: 예약된 수량을 오래된 로트부터 i_on_hand, i_reserved에서 함께 뺀다 (선입선출)
   function shipOrder(db, order, date) {
     const picks = [];
     order.lines.forEach((l) => {
       let need = l.qty;
       lotsOf(db, l.i_item_idx).forEach((s) => {
-        const take = Math.min(need, s.reserved);
+        const take = Math.min(need, s.i_reserved);
         if (!take) return;
-        picks.push({ i_item_idx: l.i_item_idx, i_lot_cd: s.i_lot_cd, before: s.on_hand, qty: take, after: s.on_hand - take });
-        s.on_hand -= take;
-        s.reserved -= take;
+        picks.push({ i_item_idx: l.i_item_idx, i_lot_cd: s.i_lot_cd, before: s.i_on_hand, qty: take, after: s.i_on_hand - take });
+        s.i_on_hand -= take;
+        s.i_reserved -= take;
         need -= take;
       });
       if (need > 0) throw new ApiError(409, '예약된 재고가 부족해서 출고할 수 없습니다.');
@@ -72,36 +96,12 @@ const imsApi = (() => {
   function makeSample() {
     const db = { items: [], stocks: [], orders: [], history: [] };
 
-    // [품목번호, 품목명, 단위, 안전재고]
-    [[101, '27인치 모니터', 'EA', 10], [102, '라벨 용지', 'BOX', 10], [103, '배터리 팩', 'EA', 30],
-     [104, '43인치 TV', 'EA', 5], [105, '프린터 헤드', 'EA', 8], [106, '전원 케이블', 'EA', 50],
-     [107, '센서 모듈', 'EA', 40], [108, '제어 보드', 'EA', 15], [109, '알루미늄 케이스', 'EA', 20],
-     [110, '포장 박스', 'BOX', 30], [111, 'USB 허브', 'EA', 20], [112, '무선 키보드', 'EA', 15],
-    ].forEach(([i_item_idx, i_item_nm, unit, safety_qty]) => db.items.push({ i_item_idx, i_item_nm, unit, safety_qty }));
-
-    // 입고: [며칠 전, 품목번호, 수량]
-    const inbound = [[28, 101, 12], [26, 102, 10], [25, 103, 60], [24, 104, 8], [22, 105, 10], [20, 106, 120],
-      [18, 107, 60], [17, 108, 20], [16, 109, 50], [13, 110, 40], [12, 102, 8], [11, 111, 45], [9, 101, 10],
-      [8, 112, 30], [6, 103, 40], [5, 104, 6], [4, 106, 80], [3, 107, 50], [2, 110, 30], [1, 109, 20]];
-
-    // CRM 주문: [주문번호, 주문일(며칠 전), 고객, [[품목번호, 수량]], 출고일(며칠 전, 없으면 출고 대기)]
-    const orders = [
-      [1001, 13, '한빛상사', [[101, 6], [106, 20]], 12],
-      [1002, 10, '대성유통', [[102, 9]], 9],
-      [1003, 8, '미래전자', [[103, 45], [107, 30]], 7],
-      [1004, 6, '우진시스템', [[105, 4], [108, 8]], 5],
-      [1005, 4, '한빛상사', [[110, 25], [109, 15]], 3],
-      [1006, 2, '대성유통', [[106, 60], [111, 12]], 1],
-      [1007, 2, '미래전자', [[101, 10], [112, 5]], null],
-      [1008, 1, '우진시스템', [[103, 30], [106, 40]], null],
-      [1009, 1, '가온테크', [[105, 3]], null],
-      [1010, 0, '한빛상사', [[108, 20]], null], // 재고가 부족해 예약되지 않는 예시
-      [1011, 0, '대성유통', [[104, 4], [107, 10]], null],
-    ];
+    IMS_SAMPLE.items.forEach(([i_item_idx, i_item_nm, i_unit, i_safety_qty]) => db.items.push({ i_item_idx, i_item_nm, i_unit, i_safety_qty }));
+    const { inbound, orders } = IMS_SAMPLE;
 
     // 오래된 날짜부터 입고 → 주문 예약 → 출고 순서로 실제 규칙을 적용해 재고를 만든다
-    for (let day = 28; day >= 0; day--) {
-      inbound.filter((r) => r[0] === day).forEach(([, item, qty]) => addInbound(db, daysAgo(day), item, qty));
+    for (let day = IMS_SAMPLE.days; day >= 0; day--) {
+      inbound.forEach(([inDay, item, qty], i) => { if (inDay === day) addInbound(db, daysAgo(day), item, qty, 5001 + i); }); // 발주번호는 5001부터 차례로
       orders.filter((r) => r[1] === day).forEach(([c_order_idx, , customer, lines]) => {
         const order = {
           c_order_idx, customer, order_date: daysAgo(day), status: '출고대기', reserved_yn: 'N',
@@ -119,6 +119,7 @@ const imsApi = (() => {
   let memory = null; // localStorage를 쓸 수 없는 환경에서만 사용
 
   function load() {
+    if (USE_API) return structuredClone(memory ??= makeSample()); // 주문·이력용. 저장된 옛 샘플을 쓰지 않는다
     try {
       const saved = localStorage.getItem(KEY);
       if (saved) return JSON.parse(saved);
@@ -137,36 +138,43 @@ const imsApi = (() => {
   // 품목에 전체 로트 합계와 미달 여부를 붙인다. 미달 기준: 가용수량 < 안전재고
   function withTotals(db, item) {
     const lots = lotsOf(db, item.i_item_idx);
-    const on_hand = lots.reduce((sum, s) => sum + s.on_hand, 0);
-    const reserved = lots.reduce((sum, s) => sum + s.reserved, 0);
-    const available_qty = on_hand - reserved;
-    return { ...item, on_hand, reserved, available_qty, low_yn: available_qty < item.safety_qty ? 'Y' : 'N' };
+    const i_on_hand = lots.reduce((sum, s) => sum + s.i_on_hand, 0);
+    const i_reserved = lots.reduce((sum, s) => sum + s.i_reserved, 0);
+    const available_qty = i_on_hand - i_reserved;
+    return { ...item, i_on_hand, i_reserved, available_qty, low_yn: available_qty < item.i_safety_qty ? 'Y' : 'N' };
+  }
+
+  function checkInput(data) {
+    const i_item_nm = String(data.i_item_nm ?? '').trim();
+    const i_safety_qty = Number(data.i_safety_qty);
+    if (!i_item_nm) throw new ApiError(422, '품목명을 입력해 주세요.');
+    if (!['EA', 'BOX', 'KG'].includes(data.i_unit)) throw new ApiError(422, '단위를 선택해 주세요.');
+    if (String(data.i_safety_qty ?? '').trim() === '' || !Number.isInteger(i_safety_qty) || i_safety_qty < 0) {
+      throw new ApiError(422, '안전재고는 0 이상의 정수로 입력해 주세요.');
+    }
+    return { i_item_nm, i_unit: data.i_unit, i_safety_qty };
   }
 
   function checkItem(db, data, selfIdx) {
-    const i_item_nm = String(data.i_item_nm ?? '').trim();
-    const safety_qty = Number(data.safety_qty);
-    if (!i_item_nm) throw new ApiError(422, '품목명을 입력해 주세요.');
-    if (!['EA', 'BOX', 'KG'].includes(data.unit)) throw new ApiError(422, '단위를 선택해 주세요.');
-    if (String(data.safety_qty ?? '').trim() === '' || !Number.isInteger(safety_qty) || safety_qty < 0) {
-      throw new ApiError(422, '안전재고는 0 이상의 정수로 입력해 주세요.');
-    }
-    if (db.items.some((i) => i.i_item_idx !== selfIdx && i.i_item_nm.toLowerCase() === i_item_nm.toLowerCase())) {
+    const item = checkInput(data);
+    if (db.items.some((i) => i.i_item_idx !== selfIdx && i.i_item_nm.toLowerCase() === item.i_item_nm.toLowerCase())) {
       throw new ApiError(409, '이미 등록된 품목명입니다.');
     }
-    return { i_item_nm, unit: data.unit, safety_qty };
+    return item;
   }
 
   /* ---------- 화면에서 부르는 함수 ---------- */
   return {
     // GET /api/ims/items
     async getItems() {
+      if (USE_API) return api('/ims/items');
       const db = load();
       return db.items.map((i) => withTotals(db, i));
     },
 
     // POST /api/ims/items
     async createItem(data) {
+      if (USE_API) return api('/ims/items', 'POST', checkInput(data));
       const db = load();
       const item = { i_item_idx: Math.max(100, ...db.items.map((i) => i.i_item_idx)) + 1, ...checkItem(db, data) };
       db.items.push(item);
@@ -174,8 +182,9 @@ const imsApi = (() => {
       return item;
     },
 
-    // PUT /api/ims/items/{i_item_idx}
+    // PATCH /api/ims/items/{i_item_idx}
     async updateItem(itemIdx, data) {
+      if (USE_API) return api(`/ims/items/${itemIdx}`, 'PATCH', checkInput(data));
       const db = load();
       const item = db.items.find((i) => i.i_item_idx === itemIdx);
       if (!item) throw new ApiError(404, '품목을 찾을 수 없습니다.');
@@ -186,16 +195,39 @@ const imsApi = (() => {
 
     // GET /api/ims/stocks (수량이 남은 로트만)
     async getStocks() {
+      if (USE_API) return api('/ims/stocks');
       const db = load();
       return db.items.flatMap((i) => lotsOf(db, i.i_item_idx))
-        .filter((s) => s.on_hand > 0)
-        .map((s) => ({ ...s, available_qty: s.on_hand - s.reserved }));
+        .filter((s) => s.i_on_hand > 0)
+        .map((s) => ({ ...s, available_qty: s.i_on_hand - s.i_reserved }));
     },
 
     // GET /api/ims/stocks/alerts
     async getAlerts() {
+      if (USE_API) return api('/ims/stocks/alerts');
       const db = load();
       return db.items.map((i) => withTotals(db, i)).filter((i) => i.low_yn === 'Y');
+    },
+
+    // GET /api/ims/inbounds (최근 순). days: 오늘을 포함한 최근 며칠. 없으면 전체 기간
+    async getInbounds(days) {
+      const from = days ? daysAgo(days - 1) : '';
+      if (USE_API) return api(`/ims/inbounds${from && `?date_from=${from}`}`);
+      const db = load();
+      return db.history.map((h, i) => ({ ...h, i_log_idx: i + 1 })).filter((h) => h.type === 'IN' && h.date >= from).reverse().map((h) => {
+        const { i_item_nm, i_unit } = db.items.find((i) => i.i_item_idx === h.i_item_idx);
+        const { i_on_hand } = db.stocks.find((s) => s.i_item_idx === h.i_item_idx && s.i_lot_cd === h.i_lot_cd);
+        return { i_log_idx: h.i_log_idx, i_log_regi_dt: h.date, i_log_regi_id: 'sample', s_po_idx: h.s_po_idx,
+          i_item_idx: h.i_item_idx, i_item_nm, i_unit, i_lot_cd: h.i_lot_cd, i_log_qty: h.qty, i_on_hand };
+      });
+    },
+
+    // 로그인한 직원 이름과 품목 관리(2001)에서 쓸 수 있는 기능. 권한 판정은 HRM이 한다
+    async getMe() {
+      if (!USE_API) return { name: '샘플 사용자', itemFuncs: ['VIEW', 'CREATE', 'UPDATE'] };
+      const [me, menus] = await Promise.all([api('/auth/me'), api('/hrm/perm/menus')]);
+      const all = (nodes) => nodes.flatMap((n) => [n, ...all(n.children)]);
+      return { name: me.h_user_nm, itemFuncs: all(menus).find((n) => n.h_menu_cd === 2001)?.funcs ?? [] };
     },
 
     // CRM 주문 조회 (설계도의 ims_ext_client Mock에 해당. 주소는 아직 정해지지 않음)
@@ -212,7 +244,7 @@ const imsApi = (() => {
       return shipOrder(db, order, daysAgo(0));
     },
 
-    // 입출고 이력 (설계도에 테이블과 API가 없음. 추가 여부 결정 필요)
+    // 메인화면의 최근 입출고와 차트용 이력 (아직 샘플)
     async getHistory() {
       return load().history;
     },
@@ -222,6 +254,7 @@ const imsApi = (() => {
       save(makeSample());
     },
 
+    USE_API,
     daysAgo,
   };
 })();

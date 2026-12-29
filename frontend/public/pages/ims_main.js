@@ -86,16 +86,16 @@ async function init() {
   // 최근 4건
   const recent = (type) => history.filter((h) => h.type === type).slice(-4).reverse().map((h) => {
     const item = byId.get(h.i_item_idx);
-    return `<div class="li"><span>${esc(item.i_item_nm)}<small>${h.date} · ${h.i_lot_cd}</small></span><b>${num(h.qty)} ${item.unit}</b></div>`;
+    return `<div class="li"><span>${esc(item.i_item_nm)}<small>${h.date} · ${h.i_lot_cd}</small></span><b>${num(h.qty)} ${item.i_unit}</b></div>`;
   }).join('') || '<p class="none">내역이 없습니다.</p>';
   $('recentIn').innerHTML = recent('IN');
   $('recentOut').innerHTML = recent('OUT');
 
   // 부족 수량이 많은 순서로 표시
   $('lowCnt').innerHTML = `<span class="tag bad">${alerts.length}건</span>`;
-  $('lowRows').innerHTML = alerts.sort((a, b) => (b.safety_qty - b.available_qty) - (a.safety_qty - a.available_qty)).slice(0, 8).map((i) => `
-    <tr><td><b>${esc(i.i_item_nm)}</b><br><small style="color:var(--sub)">${i.i_item_idx} · ${i.unit}</small></td>
-    <td class="q">${num(i.safety_qty)}</td><td class="q">${num(i.available_qty)}</td><td class="q"><span class="tag bad">−${num(i.safety_qty - i.available_qty)}</span></td></tr>`).join('')
+  $('lowRows').innerHTML = alerts.sort((a, b) => (b.i_safety_qty - b.available_qty) - (a.i_safety_qty - a.available_qty)).slice(0, 8).map((i) => `
+    <tr><td><b>${esc(i.i_item_nm)}</b><br><small style="color:var(--sub)">${i.i_item_idx} · ${i.i_unit}</small></td>
+    <td class="q">${num(i.i_safety_qty)}</td><td class="q">${num(i.available_qty)}</td><td class="q"><span class="tag bad">−${num(i.i_safety_qty - i.available_qty)}</span></td></tr>`).join('')
     || '<tr><td colspan="4" class="none">미달 품목이 없습니다.</td></tr>';
 
   drawChart(history, 14);

@@ -13,7 +13,7 @@
 <div class="top" id="top"></div>
 <div class="wms">
   <div class="card">
-    <div class="hd"><h1>품목 관리</h1><button type="button" class="btn pri" id="add">+ 품목 등록</button></div>
+    <div class="hd"><h1>품목 관리</h1><button type="button" class="btn pri" id="add" hidden>+ 품목 등록</button></div>
     <div class="tools">
       <input type="search" id="q" placeholder="품목번호, 품목명 검색" aria-label="품목 검색">
       <select id="unit" aria-label="단위"><option value="">전체 단위</option><option>EA</option><option>BOX</option><option>KG</option></select>
@@ -35,6 +35,7 @@
     <div class="act"><button type="button" class="btn" id="cancel">취소</button><button class="btn pri">저장</button></div>
   </form>
 </dialog>
+<script src="../apis/ims_sample.js"></script>
 <script src="../apis/ims_api.js"></script>
 <script src="ims_common.js"></script>
 <script src="ims_item.js"></script>

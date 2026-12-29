@@ -12,7 +12,7 @@ function lotTable(item) {
   const lots = lotsOf(item.i_item_idx);
   if (!lots.length) return '보유한 로트가 없습니다.';
   return `<table><thead><tr><th>로트 코드 (오래된 순)</th><th class="q">현재고</th><th class="q">예약</th><th class="q">가용수량</th></tr></thead><tbody>${
-    lots.map((s) => `<tr><td>${s.i_lot_cd}</td><td class="q">${num(s.on_hand)}</td><td class="q">${num(s.reserved)}</td><td class="q">${num(s.available_qty)}</td></tr>`).join('')}</tbody></table>`;
+    lots.map((s) => `<tr><td>${s.i_lot_cd}</td><td class="q">${num(s.i_on_hand)}</td><td class="q">${num(s.i_reserved)}</td><td class="q">${num(s.available_qty)}</td></tr>`).join('')}</tbody></table>`;
 }
 
 function draw() {
@@ -24,8 +24,8 @@ function draw() {
     const open = opened.has(i.i_item_idx);
     return `<tr class="${i.low_yn === 'Y' ? 'low' : ''}">
       <td><button type="button" class="fold" data-fold="${i.i_item_idx}" aria-expanded="${open}" aria-label="${esc(i.i_item_nm)} 로트 보기">${open ? '▼' : '▶'}</button></td>
-      <td>${i.i_item_idx}</td><td><b>${esc(i.i_item_nm)}</b></td><td>${i.unit}</td>
-      <td class="q">${num(i.on_hand)}</td><td class="q">${num(i.reserved)}</td><td class="q avail">${num(i.available_qty)}</td><td class="q">${num(i.safety_qty)}</td><td>${statusTag(i)}</td></tr>
+      <td>${i.i_item_idx}</td><td><b>${esc(i.i_item_nm)}</b></td><td>${i.i_unit}</td>
+      <td class="q">${num(i.i_on_hand)}</td><td class="q">${num(i.i_reserved)}</td><td class="q avail">${num(i.available_qty)}</td><td class="q">${num(i.i_safety_qty)}</td><td>${statusTag(i)}</td></tr>
       ${open ? `<tr class="lots"><td colspan="9">${lotTable(i)}</td></tr>` : ''}`;
   }).join('') || '<tr><td colspan="9" class="none">조건에 맞는 재고가 없습니다.</td></tr>';
   $('all').textContent = opened.size ? '로트 모두 접기' : '로트 모두 펼치기';
@@ -59,7 +59,7 @@ async function init() {
   let alerts;
   [items, stocks, alerts] = await Promise.all([imsApi.getItems(), imsApi.getStocks(), imsApi.getAlerts()]);
   $('lowCnt').innerHTML = `<span class="tag bad">${alerts.length}건</span>`;
-  $('alerts').innerHTML = alerts.map((i) => `<button type="button" data-idx="${i.i_item_idx}" data-name="${esc(i.i_item_nm)}"><b>${esc(i.i_item_nm)}</b><small>가용 ${num(i.available_qty)} / 안전 ${num(i.safety_qty)} ${i.unit}</small></button>`).join('')
+  $('alerts').innerHTML = alerts.map((i) => `<button type="button" data-idx="${i.i_item_idx}" data-name="${esc(i.i_item_nm)}"><b>${esc(i.i_item_nm)}</b><small>가용 ${num(i.available_qty)} / 안전 ${num(i.i_safety_qty)} ${i.i_unit}</small></button>`).join('')
     || '<span class="tag ok">미달 품목이 없습니다.</span>';
   $('low').checked = new URLSearchParams(location.search).get('low') === 'Y'; // 메인화면의 "모두 보기"로 들어온 경우
   draw();

@@ -44,7 +44,7 @@ async function drawDetail() {
     <small style="color:var(--sub)">주문일 ${o.order_date}${done ? ` · 출고일 ${o.ship_date}` : ''}</small>
     <h3 class="sec">주문 품목</h3>
     <div class="scroll"><table><thead><tr><th>품목</th><th class="q">주문수량</th>${ready || done ? '' : '<th class="q">가용수량</th>'}</tr></thead><tbody>${
-      o.lines.map((l) => { const i = itemOf(l.i_item_idx); return `<tr><td>${esc(i.i_item_nm)}</td><td class="q">${num(l.qty)} ${i.unit}</td>${ready || done ? '' : `<td class="q">${num(i.available_qty)} ${i.unit}</td>`}</tr>`; }).join('')}</tbody></table></div>
+      o.lines.map((l) => { const i = itemOf(l.i_item_idx); return `<tr><td>${esc(i.i_item_nm)}</td><td class="q">${num(l.qty)} ${i.i_unit}</td>${ready || done ? '' : `<td class="q">${num(i.available_qty)} ${i.i_unit}</td>`}</tr>`; }).join('')}</tbody></table></div>
     ${ready || done ? `
       <h3 class="sec">${done ? '로트별 차감 결과' : '차감 예정 로트'} <small style="color:var(--sub);font-weight:400">오래된 로트부터 (선입선출)</small></h3>
       <div class="scroll"><table><thead><tr><th>품목</th><th>로트 코드</th><th class="q">출고 전</th><th class="q">차감</th><th class="q">출고 후</th></tr></thead><tbody>${

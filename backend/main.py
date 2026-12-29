@@ -8,6 +8,9 @@ from apis.CHATBOT.chatbot import chatbot_router
 from apis.HRM.hrm_auth import auth_router
 from apis.HRM.hrm_perm import perm_router
 from apis.HRM.hrm_user import user_router
+from apis.IMS.ims_inbound import inbound_router
+from apis.IMS.ims_item import item_router
+from apis.IMS.ims_stock import stock_router
 from config.database import engine
 
 
@@ -38,4 +41,7 @@ app.add_middleware(
 app.include_router(auth_router)   # /auth/*      로그인
 app.include_router(user_router)   # /hrm/user  직원 저장/조회/수정/삭제
 app.include_router(perm_router)   # /hrm/perm  메뉴 권한 (그룹/배정/내 메뉴)
+app.include_router(item_router)   # /ims/items  품목 조회/등록/수정
+app.include_router(stock_router)  # /ims/stocks 재고 현황, 안전재고 미달 알림
+app.include_router(inbound_router)  # /ims/inbounds 구매 입고 내역
 app.include_router(chatbot_router)  # /chatbot    챗봇 (모든 모듈 공용)

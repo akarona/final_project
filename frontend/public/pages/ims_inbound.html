@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>구매 입고 · IMS 재고관리</title>
+<link rel="stylesheet" href="ims_common.css">
+</head>
+<body>
+<div class="app" id="app">
+<aside id="side"></aside>
+<main>
+<div class="top" id="top"></div>
+<div class="wms">
+  <div class="card">
+    <div class="hd"><h1>구매 입고</h1><small style="color:var(--sub)">입고 처리는 SRM에서 요청합니다 (조회 전용)</small></div>
+    <div class="tools">
+      <input type="search" id="q" placeholder="발주번호, 품목번호, 품목명, 로트 검색" aria-label="입고 검색">
+      <select id="days" aria-label="조회 기간"><option value="7">최근 7일</option><option value="30" selected>최근 30일</option><option value="90">최근 90일</option><option value="">전체 기간</option></select>
+    </div>
+    <div class="scroll"><table><thead><tr><th>입고일</th><th>발주번호</th><th>품목번호</th><th>품목명</th><th>로트 코드</th><th class="q">입고수량</th><th class="q">남은 수량</th><th>처리자</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="pg" id="pg"></div>
+  </div>
+</div>
+</main>
+<section class="chat" id="chat" aria-label="AI 비서"></section>
+</div>
+<script src="../apis/ims_sample.js"></script>
+<script src="../apis/ims_api.js"></script>
+<script src="ims_common.js"></script>
+<script src="ims_inbound.js"></script>
+</body>
+</html>
